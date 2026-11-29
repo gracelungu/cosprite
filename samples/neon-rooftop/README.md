@@ -4,7 +4,7 @@ A purple ninja drops from a ledge in the rain and duels a demon knight on a neon
 Every asset here was cut out of the 16:9 cut of that pixel-art short, so you can open, play,
 remix or ask Claude to extend any piece of it.
 
-The film itself is in `video/neon-rooftop-16x9.mp4` (1920x1080, with sound). cosprite plays it
+The film itself is in `video/neon-rooftop-16x9.mp4` (1920x1080, with sound). cosprite shows it
 the first time it opens this sample.
 
 ## What's inside

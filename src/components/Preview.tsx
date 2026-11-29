@@ -136,11 +136,6 @@ export function introFilm(path: string) {
     .then(() => window.dispatchEvent(new Event('intro:closed')));
 }
 
-/** Play with sound if the browser allows it; otherwise play muted (the controls can unmute). */
-function autoplay(v: HTMLVideoElement) {
-  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
-}
-
 function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKind; close: () => void; intro?: boolean }) {
   const ver = useStore((s) => s.fsVersion[path] || 0);
   const name = path.split('/').pop()!;
@@ -163,7 +158,7 @@ function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKi
         {kind === 'sprite' && <img className="pix" src={api.previewUrl(path, ver, 8)} />}
         {kind === 'aseprite' && <AsepriteView path={path} ver={ver} setMeta={setMeta} setExtra={setExtra} close={close} />}
         {(kind === 'image' || kind === 'vector') && <img className={kind === 'image' ? 'pix' : 'vec'} src={api.fileUrl(path, ver)} onLoad={(e) => setMeta(`${(e.target as HTMLImageElement).naturalWidth}×${(e.target as HTMLImageElement).naturalHeight}`)} />}
-        {kind === 'video' && <video src={api.fileUrl(path, ver)} controls autoPlay={!intro} loop playsInline ref={(v) => { if (v && intro && !v.dataset.started) { v.dataset.started = '1'; autoplay(v); } }} onLoadedMetadata={(e) => { const v = e.currentTarget; setMeta(`${v.duration.toFixed(2)}s · ${v.videoWidth}×${v.videoHeight}`); }} />}
+        {kind === 'video' && <video src={api.fileUrl(path, ver) + (intro ? '#t=0.1' : '')} controls autoPlay={!intro} loop playsInline preload="auto" onLoadedMetadata={(e) => { const v = e.currentTarget; setMeta(`${v.duration.toFixed(2)}s · ${v.videoWidth}×${v.videoHeight}`); }} />}
         {kind === 'audio' && <><Wave playing /><audio src={api.fileUrl(path, ver)} controls autoPlay onLoadedMetadata={(e) => setMeta(`${e.currentTarget.duration.toFixed(2)}s`)} /></>}
         {kind === 'tracker' && <TrackerView path={path} setMeta={setMeta} />}
         {kind === 'palette' && <PaletteView path={path} ver={ver} setMeta={setMeta} setExtra={setExtra} />}

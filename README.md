@@ -47,7 +47,7 @@ browser. Leave the terminal open while you work; press `Ctrl+C` to stop. Next ti
 
 ### First launch
 
-cosprite opens the **Neon Rooftop** sample project and plays the 16:9 pixel-art film it was cut from:
+cosprite opens the **Neon Rooftop** sample project and shows the 16:9 pixel-art film it was cut from, paused and ready to play:
 a purple ninja and a demon knight dueling on a rainy neon rooftop. Close it, or press
 **Open the rooftop duel**, to land in the duel scene built from that film's assets. Everything in the
 sample is split into what a game needs: two characters with every move as an animation tag, 11 hit
