@@ -3,7 +3,7 @@ import { api, TreeNode, ProviderInfo, ProjectInfo } from './lib/api';
 import { parseSprite, stringifySprite, fromHex, createSprite, createScene } from '../shared/spritefmt.js';
 import type { SpriteDoc, Rect } from './lib/ops';
 import { withCel } from './lib/ops';
-import { firstOpenVideo } from './lib/firstOpen';
+import { sampleFilm, FILM_DISMISSED_KEY } from './lib/firstOpen';
 
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'line' | 'rect' | 'ellipse' | 'picker' | 'select' | 'move' | 'hand';
 export type View = 'sprite' | 'scene';
@@ -99,7 +99,7 @@ export function toast(text: string) { set({ toast: { text, id: Date.now() } }); 
 
 export async function refreshTree() { set({ tree: await api.tree() }); }
 
-/** Boots the app. Returns the video to show first, if this is a fresh launch of the sample. */
+/** Boots the app. Returns the sample clip to show in the corner player, if any. */
 export async function boot(): Promise<{ film: string | null } | undefined> {
   const [info, tree] = await Promise.all([api.info(), api.tree()]);
   // Chat sessions are stored per project (their CLI sessions belong to that folder).
@@ -114,15 +114,15 @@ export async function boot(): Promise<{ film: string | null } | undefined> {
   // Read the saved view before opening anything: openSprite() records view='sprite' itself.
   const last = safeLocal('lastSprite'), lastScene = safeLocal('lastScene'), v = safeLocal('view') as View | null;
   const all = flatten(tree);
-  const film = firstOpenVideo(v, all.map((n) => n.path));
+  const film = sampleFilm(safeLocal(FILM_DISMISSED_KEY) != null, all.map((n) => n.path));
   const firstSprite = all.find((n) => n.path === 'characters/ninja/ninja.sprite.json') || all.find((n) => n.kind === 'sprite');
   const firstScene = all.find((n) => n.path === 'scenes/01-rooftop-duel.scene.json') || all.find((n) => n.kind === 'scene');
   const sp = last && all.some((n) => n.path === last) ? last : firstSprite?.path;
   const sc = lastScene && all.some((n) => n.path === lastScene) ? lastScene : firstScene?.path;
   if (sp) await openSprite(sp);
   if (sc) await openScene(sc, false);
-  // A fresh sample project opens on the rooftop duel scene; otherwise restore the last view.
-  if ((v === 'scene' || (v == null && sc === 'scenes/01-rooftop-duel.scene.json')) && get().scene) setView('scene');
+  // A fresh launch opens the ninja sprite; otherwise restore the last view.
+  if (v === 'scene' && get().scene) setView('scene');
   else if (v) saveLocal('view', v);
   return { film };
 }

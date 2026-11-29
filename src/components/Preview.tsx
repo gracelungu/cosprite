@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { showDialog } from './Menu';
 import { api, kindOfPath, AssetKind } from '../lib/api';
-import { useStore, openPath, set, get, commit, refreshTree, toast, setView } from '../store';
+import { useStore, openPath, set, get, commit, refreshTree, toast } from '../store';
 import { addRef } from '../agentStore';
 import { I } from './Icons';
 import { md } from './AgentPanel';
@@ -129,14 +129,7 @@ export function previewAsset(path: string, kind?: AssetKind) {
   return showDialog((close) => <PreviewBody path={path} kind={kind || kindOfPath(path)} close={close} />);
 }
 
-/** First launch of the sample: show the film it was cut from, with the rooftop duel one click away. */
-export function introFilm(path: string) {
-  stopAudio();
-  return showDialog((close) => <PreviewBody path={path} kind="video" close={close} intro />)
-    .then(() => window.dispatchEvent(new Event('intro:closed')));
-}
-
-function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKind; close: () => void; intro?: boolean }) {
+function PreviewBody({ path, kind, close }: { path: string; kind: AssetKind; close: () => void }) {
   const ver = useStore((s) => s.fsVersion[path] || 0);
   const name = path.split('/').pop()!;
   const [meta, setMeta] = useState('');
@@ -144,13 +137,9 @@ function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKi
   useEffect(() => () => stopAudio(), []);
   const stageClass = kind === 'audio' || kind === 'tracker' ? 'audio' : kind === 'text' || kind === 'code' || kind === 'model' || kind === 'font' ? 'plain' : 'checker';
   return (
-    <div className={'preview' + (intro ? ' intro' : '')}>
+    <div className="preview">
       <div className="preview-h">
-        <div className="preview-title">
-          {intro
-            ? <><b>Neon Rooftop: the film this sample was cut from</b><span className="faint">Every sprite, effect, background and sound in this project comes from it.{meta ? ' · ' + meta : ''}</span></>
-            : <><b>{name.replace(/\.(sprite|scene)\.json$/, '')}</b><span className="faint mono">{path}{meta ? ' · ' + meta : ''}</span></>}
-        </div>
+        <div className="preview-title"><b>{name.replace(/\.(sprite|scene)\.json$/, '')}</b><span className="faint mono">{path}{meta ? ' · ' + meta : ''}</span></div>
         <span className="kind-pill">{KIND_NAME[kind]}</span>
         <button className="icon-btn" onClick={() => close()} title="Close (Esc)"><I.close size={15} /></button>
       </div>
@@ -158,7 +147,7 @@ function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKi
         {kind === 'sprite' && <img className="pix" src={api.previewUrl(path, ver, 8)} />}
         {kind === 'aseprite' && <AsepriteView path={path} ver={ver} setMeta={setMeta} setExtra={setExtra} close={close} />}
         {(kind === 'image' || kind === 'vector') && <img className={kind === 'image' ? 'pix' : 'vec'} src={api.fileUrl(path, ver)} onLoad={(e) => setMeta(`${(e.target as HTMLImageElement).naturalWidth}×${(e.target as HTMLImageElement).naturalHeight}`)} />}
-        {kind === 'video' && <video src={api.fileUrl(path, ver) + (intro ? '#t=0.1' : '')} controls autoPlay={!intro} loop playsInline preload="auto" onLoadedMetadata={(e) => { const v = e.currentTarget; setMeta(`${v.duration.toFixed(2)}s · ${v.videoWidth}×${v.videoHeight}`); }} />}
+        {kind === 'video' && <video src={api.fileUrl(path, ver)} controls autoPlay loop onLoadedMetadata={(e) => { const v = e.currentTarget; setMeta(`${v.duration.toFixed(2)}s · ${v.videoWidth}×${v.videoHeight}`); }} />}
         {kind === 'audio' && <><Wave playing /><audio src={api.fileUrl(path, ver)} controls autoPlay onLoadedMetadata={(e) => setMeta(`${e.currentTarget.duration.toFixed(2)}s`)} /></>}
         {kind === 'tracker' && <TrackerView path={path} setMeta={setMeta} />}
         {kind === 'palette' && <PaletteView path={path} ver={ver} setMeta={setMeta} setExtra={setExtra} />}
@@ -174,7 +163,6 @@ function PreviewBody({ path, kind, close, intro }: { path: string; kind: AssetKi
         <button className="btn" onClick={() => { addRef(path, true); close(); }}><I.sparkle size={14} />Use in chat</button>
         {extra}
         {(kind === 'sprite' || kind === 'scene') && <button className="btn primary" onClick={() => { close(); openPath(path); set({ assetsFull: false }); }}>Open</button>}
-        {intro && <button className="btn primary" onClick={() => { close(); if (get().scene) setView('scene'); }}>Open the rooftop duel<I.chevronRight size={14} /></button>}
       </div>
     </div>
   );

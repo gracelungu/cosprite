@@ -34,16 +34,8 @@ export default function Tour() {
     const start = () => setI(0);
     window.addEventListener('tour:start', start);
     let seen = true; try { seen = !!localStorage.getItem('tourDone'); } catch {}
-    // Start once the app has booted. On a first launch of the sample its film plays first, and the
-    // tour waits until that is closed.
-    let t = 0;
-    const later = () => { t = window.setTimeout(start, 300); };
-    const booted = (e: Event) => {
-      if ((e as CustomEvent).detail?.film) window.addEventListener('intro:closed', later, { once: true });
-      else t = window.setTimeout(start, 900);
-    };
-    if (!seen) window.addEventListener('app:booted', booted, { once: true });
-    return () => { window.removeEventListener('tour:start', start); window.removeEventListener('app:booted', booted); window.removeEventListener('intro:closed', later); clearTimeout(t); };
+    const t = seen ? 0 : window.setTimeout(start, 900);
+    return () => { window.removeEventListener('tour:start', start); clearTimeout(t); };
   }, []);
 
   const finish = () => { setI(null); try { localStorage.setItem('tourDone', '1'); } catch {} };

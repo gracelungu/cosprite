@@ -47,15 +47,17 @@ browser. Leave the terminal open while you work; press `Ctrl+C` to stop. Next ti
 
 ### First launch
 
-cosprite opens the **Neon Rooftop** sample project and shows the 16:9 pixel-art film it was cut from, paused and ready to play:
-a purple ninja and a demon knight dueling on a rainy neon rooftop. Close it, or press
-**Open the rooftop duel**, to land in the duel scene built from that film's assets. Everything in the
-sample is split into what a game needs: two characters with every move as an animation tag, 11 hit
-effects, rain and lightning, 7 parallax background layers, the duel scene, move and effect galleries,
-music and sound effects with a cue sheet, a pixel font, palettes and fighter data. Press play in the
-scene to watch it move. A short tour follows (replay it from the project menu → *Take the tour*).
-After that, cosprite always reopens where you left off. The sample lives in `samples/neon-rooftop/`
-and has its own README.
+cosprite opens the **Neon Rooftop** sample project on its ninja sprite, ready to draw on. In the
+bottom-right corner a small player holds the 16:9 pixel-art clip the sample was cut from: a purple
+ninja and a demon knight dueling on a rainy neon rooftop. Press play to watch it, or dismiss it (it
+stays dismissed). A short tour runs too (replay it from the project menu → *Take the tour*), and
+after that cosprite reopens wherever you left off.
+
+Everything in the sample is split into what a game needs: two characters with every move as an
+animation tag, 11 hit effects, rain and lightning, 7 parallax background layers, the duel scene, move
+and effect galleries, music and sound effects with a cue sheet, a pixel font, palettes and fighter
+data. Open `scenes/01-rooftop-duel` from Assets and press play to watch the duel move. The sample
+lives in `samples/neon-rooftop/` and has its own README.
 
 ### Options
 

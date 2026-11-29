@@ -7,7 +7,8 @@ import { TopBar, ToolRail } from './components/Chrome';
 import BottomPanel from './components/BottomPanel';
 import ZoomControl from './components/ZoomControl';
 import Tour from './components/Tour';
-import { introFilm } from './components/Preview';
+import FilmCard from './components/FilmCard';
+import { FILM_DISMISSED_KEY } from './lib/firstOpen';
 import Inspector from './components/Inspector';
 import AgentPanel from './components/AgentPanel';
 import { MenuHost, DialogHost } from './components/Menu';
@@ -27,6 +28,8 @@ export default function App() {
   const [stageW, setStageW] = useState(1200);
   const [hidden, setHidden] = useState(false);
   const [booted, setBooted] = useState<string | null>(null);
+  const [film, setFilm] = useState<string | null>(null);
+  const dismissFilm = () => { setFilm(null); try { localStorage.setItem(FILM_DISMISSED_KEY, '1'); } catch {} };
 
   useEffect(() => {
     connectEvents();
@@ -36,7 +39,7 @@ export default function App() {
       if (m.type === 'project' && m.project?.path && m.project.path !== get().info?.workspace) { try { localStorage.setItem('currentProject', m.project.path); } catch {} location.reload(); }
       if (m.type === 'project' && m.project?.path === get().info?.workspace) { import('./lib/api').then(({ api }) => api.info()).then((info) => set({ info })); }
     });
-    boot().then((r) => { setBooted('ok'); if (r?.film) introFilm(r.film); window.dispatchEvent(new CustomEvent('app:booted', { detail: { film: r?.film ?? null } })); }).catch((e) => setBooted(String(e.message || e)));
+    boot().then((r) => { setBooted('ok'); setFilm(r?.film ?? null); }).catch((e) => setBooted(String(e.message || e)));
     return off;
   }, []);
 
@@ -147,6 +150,7 @@ export default function App() {
             {!hidden && view === 'sprite' && doc && <ToolRail />}
             {!hidden && view === 'scene' && scene && <SceneBottomBar />}
             {!hidden && hasDoc && <ZoomControl />}
+            {!hidden && film && <FilmCard path={film} onClose={dismissFilm} />}
             <StageDrop />
           </div>
           {!hidden && <BottomPanel />}

@@ -803,8 +803,11 @@ button.tool-row:hover { background: var(--bg-2); }
 .drawer-h .field.search { flex: 0 1 200px; min-width: 110px; }
 .drawer-h > .btn, .drawer-h > .tb { flex: none; }
 
-/* first launch: the sample's 16:9 film */
-.dialog:has(.preview.intro) { width: min(1000px, 94vw); }
-.preview.intro .preview-stage { height: auto; aspect-ratio: 16 / 9; max-height: 70vh; background: #000; }
-.preview.intro .preview-stage video { width: 100%; height: 100%; object-fit: contain; }
-.preview.intro .preview-title .faint { font-size: 11.5px; }
+/* corner player for the sample's source clip */
+.film-card { position: absolute; right: 66px; bottom: 14px; z-index: 12; width: 340px; padding: 10px; border-radius: 12px; background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.film-card-h { display: flex; align-items: flex-start; gap: 8px; }
+.film-card-h > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.film-card-h b { font-size: 12.5px; font-weight: 600; }
+.film-card-h span { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.film-card-h .icon-btn { margin: -4px -4px 0 0; }
+.film-card video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; display: block; }
