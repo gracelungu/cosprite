@@ -1,0 +1,112 @@
+{
+  "fps": 25,
+  "note": "frame ranges of each move in the original 206-frame fight; the sprites keep these as animation tags",
+  "ninja": {
+    "perch": [
+      0,
+      33
+    ],
+    "leap": [
+      34,
+      45
+    ],
+    "dive-strike": [
+      46,
+      51
+    ],
+    "land-skid": [
+      52,
+      63
+    ],
+    "run": [
+      65,
+      70
+    ],
+    "wall-run": [
+      71,
+      79
+    ],
+    "flip": [
+      80,
+      90
+    ],
+    "land": [
+      91,
+      93
+    ],
+    "combo": [
+      94,
+      111
+    ],
+    "ready": [
+      112,
+      121
+    ],
+    "vanish": [
+      122,
+      137
+    ],
+    "coil": [
+      138,
+      146
+    ],
+    "dash": [
+      147,
+      149
+    ],
+    "follow-through": [
+      150,
+      179
+    ],
+    "sheathe": [
+      180,
+      205
+    ]
+  },
+  "demonKnight": {
+    "idle": [
+      0,
+      36
+    ],
+    "block": [
+      37,
+      52
+    ],
+    "charge": [
+      53,
+      67
+    ],
+    "swipe-wave": [
+      68,
+      83
+    ],
+    "look-up": [
+      84,
+      94
+    ],
+    "hurt": [
+      95,
+      112
+    ],
+    "raise": [
+      113,
+      123
+    ],
+    "cleave": [
+      124,
+      141
+    ],
+    "recover": [
+      142,
+      148
+    ],
+    "struck": [
+      149,
+      158
+    ],
+    "dissolve": [
+      159,
+      186
+    ]
+  }
+}

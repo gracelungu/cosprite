@@ -1,0 +1,32 @@
+GIMP Palette
+Name: Neon Rooftop
+Columns: 8
+#
+ 16   8  34	outline
+176 122 255	ninja_light
+122  74 214	ninja_mid
+ 74  40 150	ninja_dark
+255  84 170	sash
+190  40 130	sash_dark
+ 40  20  70	visor
+190 255 255	eye
+214 190 255	wraps
+255 150 240	blade_glow
+128 124 160	armour_light
+ 70  66  96	armour_mid
+ 38  34  58	armour_dark
+206  60  44	trim
+120  26  36	trim_dark
+255  90  50	demon_eye
+196 184 170	horn
+255  96  40	sword_glow
+255 226 150	sword_core
+255  70 170	neon_pink
+ 60 230 255	neon_cyan
+255 176  60	neon_amber
+  5   6  20	sky_top
+ 24  18  66	sky_mid
+120  40 120	sky_low
+176  60 130	horizon
+150 150 230	rain
+ 66  62 112	roof

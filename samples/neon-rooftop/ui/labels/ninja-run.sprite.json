@@ -1,0 +1,21 @@
+{
+  "format": "cosprite/sprite@1",
+  "width": 11,
+  "height": 5,
+  "encoding": "indexed",
+  "palette": ["#00000000", "#d6beffff"],
+  "layers": [{"id": "layer_641020063", "name": "Text", "visible": true, "opacity": 1, "locked": false}],
+  "frames": [{"duration": 100}],
+  "tags": [],
+  "pivot": {"x": 0, "y": 0},
+  "meta": {},
+  "cels": {
+    "layer_641020063": [[
+      "0101000001000100010100",
+      "0100010001000100010001",
+      "0101000001000100010001",
+      "0100010001000100010001",
+      "0100010001010100010001"
+    ]]
+  }
+}

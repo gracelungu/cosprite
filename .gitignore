@@ -1,0 +1,15 @@
+node_modules/
+dist/
+workspace/
+.DS_Store
+*.log
+.env
+.env.*
+.claude/settings.local.json
+.vite/
+coverage/
+
+# Development screenshots stay local; only the ones the docs use are published.
+screenshots/*
+!screenshots/sample-*.png
+!screenshots/first-open-video.png

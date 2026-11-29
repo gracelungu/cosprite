@@ -1,0 +1,193 @@
+{
+  "fps": 25,
+  "durationSec": 8.24,
+  "music": {
+    "file": "audio/music/rooftop-theme.mp3",
+    "startAtSec": 0,
+    "sourceOffsetSec": 5.34,
+    "tempo": 1.11,
+    "volume": 1.7
+  },
+  "ambience": [
+    {
+      "file": "audio/ambience/rain-loop.mp3",
+      "atSec": 0,
+      "sourceOffsetSec": 1.3,
+      "volume": 13,
+      "note": "quiet source, boosted"
+    }
+  ],
+  "sfx": [
+    {
+      "file": "audio/sfx/whoosh.mp3",
+      "atSec": 1.36,
+      "mark": "leap"
+    },
+    {
+      "file": "audio/sfx/clang.mp3",
+      "atSec": 1.84,
+      "mark": "clash"
+    },
+    {
+      "file": "audio/sfx/wave.mp3",
+      "atSec": 2.68,
+      "mark": "wave"
+    },
+    {
+      "file": "audio/sfx/whoosh.mp3",
+      "atSec": 3.12,
+      "mark": "flip"
+    },
+    {
+      "file": "audio/sfx/slash.mp3",
+      "atSec": 3.8,
+      "mark": "hit1"
+    },
+    {
+      "file": "audio/sfx/slash.mp3",
+      "atSec": 3.96,
+      "mark": "hit2"
+    },
+    {
+      "file": "audio/sfx/slash.mp3",
+      "atSec": 4.16,
+      "mark": "hit3"
+    },
+    {
+      "file": "audio/sfx/vanish.mp3",
+      "atSec": 4.86,
+      "mark": "vanish"
+    },
+    {
+      "file": "audio/sfx/slam.mp3",
+      "atSec": 4.96,
+      "mark": "slam"
+    },
+    {
+      "file": "audio/sfx/vanish.mp3",
+      "atSec": 5.06,
+      "mark": "reappear",
+      "reversed": true
+    },
+    {
+      "file": "audio/sfx/finisher.mp3",
+      "atSec": 5.88,
+      "mark": "dash"
+    },
+    {
+      "file": "audio/sfx/slam.mp3",
+      "atSec": 7.08,
+      "mark": "sword_stuck",
+      "lowpassHz": 260
+    }
+  ],
+  "marks": {
+    "lightning": {
+      "frame": 10,
+      "sec": 0.4
+    },
+    "leap": {
+      "frame": 34,
+      "sec": 1.36
+    },
+    "clash": {
+      "frame": 46,
+      "sec": 1.84
+    },
+    "charge": {
+      "frame": 56,
+      "sec": 2.24
+    },
+    "wave": {
+      "frame": 68,
+      "sec": 2.72
+    },
+    "blast": {
+      "frame": 74,
+      "sec": 2.96
+    },
+    "flip": {
+      "frame": 78,
+      "sec": 3.12
+    },
+    "land": {
+      "frame": 91,
+      "sec": 3.64
+    },
+    "hit1": {
+      "frame": 95,
+      "sec": 3.8
+    },
+    "hit2": {
+      "frame": 99,
+      "sec": 3.96
+    },
+    "hit3": {
+      "frame": 104,
+      "sec": 4.16
+    },
+    "raise_": {
+      "frame": 113,
+      "sec": 4.52
+    },
+    "vanish": {
+      "frame": 122,
+      "sec": 4.88
+    },
+    "slam": {
+      "frame": 124,
+      "sec": 4.96
+    },
+    "reappear": {
+      "frame": 134,
+      "sec": 5.36
+    },
+    "coil": {
+      "frame": 141,
+      "sec": 5.64
+    },
+    "dash": {
+      "frame": 147,
+      "sec": 5.88
+    },
+    "final": {
+      "frame": 150,
+      "sec": 6.0
+    },
+    "dissolve": {
+      "frame": 159,
+      "sec": 6.36
+    },
+    "sword_stuck": {
+      "frame": 168,
+      "sec": 6.72
+    },
+    "lightning2": {
+      "frame": 176,
+      "sec": 7.04
+    },
+    "sheathe": {
+      "frame": 184,
+      "sec": 7.36
+    }
+  },
+  "hitStopFrames": [
+    47,
+    48,
+    49,
+    96,
+    97,
+    100,
+    101,
+    102,
+    105,
+    106,
+    107,
+    125,
+    126,
+    151,
+    152,
+    153,
+    154
+  ]
+}

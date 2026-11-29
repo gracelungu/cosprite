@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseFrontmatter, seedSkills, listSkills } from '../server/skills.mjs';
+import { userText } from '../server/history.mjs';
+import { parseList } from '../server/connectors.mjs';
+import { makeGuards } from '../server/security.mjs';
+
+describe('skills', () => {
+  it('parses frontmatter', () => {
+    const { meta, body } = parseFrontmatter('---\nname: x\ndescription: "Use when: a \\"b\\""\n---\n# Body');
+    expect(meta).toEqual({ name: 'x', description: 'Use when: a "b"' });
+    expect(body.trim()).toBe('# Body');
+  });
+  it('seeds the four sprite skills and lists only project skills', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-skills-'));
+    await seedSkills(root, '/app');
+    const names = (await listSkills(root)).map((s) => s.name);
+    expect(names).toEqual(['animation-cycle', 'pixel-sprite', 'sprite-from-reference', 'tileset']);
+    // an edited skill is never overwritten by seeding again
+    const f = path.join(root, '.claude/skills/tileset/SKILL.md');
+    fs.writeFileSync(f, '---\nname: tileset\ndescription: mine\n---\nmine');
+    await seedSkills(root, '/app');
+    expect(fs.readFileSync(f, 'utf8')).toContain('mine');
+  });
+});
+
+describe('chat history', () => {
+  it('keeps what the person typed and drops our context blocks', () => {
+    const prompt = '[Studio context: open=a.sprite.json]\n\nMake it blue\n\n[Project: X (Godot). Save each new asset…]\n\nReferenced assets: a.sprite.json\n\nAttached images (look at them with your Read tool): /tmp/a.png';
+    expect(userText(prompt)).toBe('Make it blue');
+    expect(userText('Use the pixel-sprite skill.\n\nDraw a key')).toBe('Draw a key');
+    expect(userText('<command-name>/clear</command-name>')).toBe('');
+  });
+});
+
+describe('connectors', () => {
+  it('parses claude mcp list', () => {
+    const out = parseList(`Checking MCP server health…
+
+claude.ai fal: https://mcp.fal.ai/mcp-relay - ✔ Connected
+elevenlabs: https://api.elevenlabs.io/v1/mcp (HTTP) - ✔ Connected
+github: https://api.githubcopilot.com/mcp/ (HTTP) - ✘ Failed to connect — Incompatible auth server
+notion: https://mcp.notion.com/mcp (HTTP) - ✘ Failed to connect — Needs authentication
+local: node server.js - ⏸ Pending approval`);
+    expect(out.map((c) => [c.name, c.status, c.source])).toEqual([
+      ['claude.ai fal', 'connected', 'claude.ai'], ['elevenlabs', 'connected', 'local'], ['github', 'failed', 'local'], ['notion', 'needs-auth', 'local'], ['local', 'pending', 'local'],
+    ]);
+    expect(out[1]).toMatchObject({ target: 'https://api.elevenlabs.io/v1/mcp', transport: 'http' });
+  });
+});
+
+describe('security guards', () => {
+  const g = makeGuards({ host: '127.0.0.1', port: 4787 });
+  it('accepts this machine only', () => {
+    expect(g.hostOk('127.0.0.1:4787')).toBe(true);
+    expect(g.hostOk('localhost:4787')).toBe(true);
+    expect(g.hostOk('evil.example:4787')).toBe(false);
+    expect(g.hostOk('127.0.0.1:9999')).toBe(false);
+    expect(g.hostOk(undefined)).toBe(false);
+  });
+  it('accepts our origin and no origin, rejects other sites', () => {
+    expect(g.originOk('http://127.0.0.1:4787')).toBe(true);
+    expect(g.originOk(undefined)).toBe(true);
+    expect(g.originOk('https://evil.example')).toBe(false);
+    expect(g.originOk('http://localhost:5173')).toBe(false);
+    expect(makeGuards({ host: '127.0.0.1', port: 4787, dev: true }).originOk('http://localhost:5173')).toBe(true);
+  });
+});

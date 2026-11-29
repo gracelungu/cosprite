@@ -1,0 +1,3 @@
+name,role,health,speed,weapon,height_px,palette
+Ninja,hero,80,fast,twin daggers,34,palettes/ninja.hex
+Demon knight,boss,240,slow,flaming greatsword,62,palettes/neon-rooftop.gpl
