@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import {
-  useAgents, agents, newSession, closeSession, patchSession, sendPrompt, stopRun, studioContext, PROVIDER_META, PERMISSION_MODES, Provider, Session, Item,
+  useAgents, agents, newSession, closeSession, patchSession, sendPrompt, stopRun, studioContext, PROVIDER_META, CLI_PROVIDERS, PERMISSION_MODES, Provider, Session, Item,
   autoRef, baseName, addRef, removeRef, addSkill, removeSkill, addAttachment, removeAttachment, loadSkills, Skill, loadCatalog, effortLabel,
 } from '../agentStore';
 import { useStore, set as setStudio, flatten, toast } from '../store';
@@ -47,7 +47,7 @@ export default function AgentPanel() {
   };
   const providerMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const rows = (['claude', 'codex', 'gemini'] as Provider[]).map((p) => {
+    const rows = CLI_PROVIDERS.map((p) => {
       const inst = providers[p];
       const desc = !inst ? 'Checking…' : inst.available ? `${(inst.version || 'Installed').replace(/\(.*\)/, '').trim()} · ${inst.path?.replace(/^\/(Users|home)\/[^/]+/, '~')}` : `Not installed · ${INSTALL[p]}`;
       return { label: PROVIDER_META[p].name, desc, icon: <ProvIcon p={p} />, checked: cur?.provider === p, disabled: !!inst && !inst.available, onClick: () => choose(p) };
@@ -145,6 +145,7 @@ const INSTALL: Partial<Record<Provider, string>> = {
   claude: 'npm i -g @anthropic-ai/claude-code',
   codex: 'npm i -g @openai/codex',
   gemini: 'npm i -g @google/gemini-cli',
+  opencode: 'npm i -g opencode-ai',
 };
 
 /** Past chats: open tabs, plus every Claude Code session saved for this project's folder. */
@@ -462,7 +463,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
     if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); attachFiles(Array.from(e.dataTransfer.files)); }
   };
 
-  const hasCatalog = ['claude', 'codex', 'gemini'].includes(s.provider);
+  const hasCatalog = CLI_PROVIDERS.some((p) => p === s.provider);
   const modelMenu = (e: React.MouseEvent) => {
     const list = catalog?.models || [];
     openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), [

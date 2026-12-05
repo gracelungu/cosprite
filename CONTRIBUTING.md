@@ -11,7 +11,7 @@ npm install
 npm run dev        # server + Vite with hot reload on http://localhost:5173
 ```
 
-Node 20+ is required. The agent features need the CLIs you want (`claude`, `codex`, `gemini`) installed
+Node 20+ is required. The agent features need the CLIs you want (`claude`, `codex`, `gemini`, `opencode`) installed
 and signed in; everything else works without them.
 
 ## Before you open a pull request

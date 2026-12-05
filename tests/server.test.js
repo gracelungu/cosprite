@@ -25,7 +25,10 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(root, 'characters', 'hero.sprite.json'), stringifySprite(doc));
   fs.writeFileSync(path.join(root, 'ball.aseprite'), makeAseprite());
   fs.writeFileSync(path.join(root, 'evil.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-  proc = spawn(process.execPath, ['server/index.mjs', '--port', String(PORT), '--workspace', root, '--no-open'], { env: { ...process.env, COSPRITE_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const openCodeBin = path.join(home, 'opencode-fixture.mjs');
+  fs.copyFileSync(new URL('./helpers/opencode-fixture.mjs', import.meta.url), openCodeBin);
+  fs.chmodSync(openCodeBin, 0o755);
+  proc = spawn(process.execPath, ['server/index.mjs', '--port', String(PORT), '--workspace', root, '--no-open'], { env: { ...process.env, COSPRITE_HOME: home, OPENCODE_BIN: openCodeBin }, stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise((ok, bad) => {
     const t = setTimeout(() => bad(new Error('server did not start')), 20000);
     proc.stdout.on('data', (d) => { if (String(d).includes('running')) { clearTimeout(t); ok(); } });
@@ -117,6 +120,65 @@ describe('chat prompt assembly (via the custom-command provider)', () => {
     expect(out).toContain('[Project:');
     expect(fs.existsSync(path.join(root, '.studio', 'refs', 'hero.png'))).toBe(true);
   }, 20000);
+});
+
+describe.skipIf(process.platform === 'win32')('OpenCode provider', () => {
+  it('detects the configured CLI and lists unique models', async () => {
+    const agents = await (await api('/api/agents')).json();
+    expect(agents.opencode).toMatchObject({ name: 'OpenCode', version: '1.19.6', available: true });
+    const catalog = await (await api('/api/models?provider=opencode')).json();
+    expect(catalog.source).toBe('cli');
+    expect(catalog.models.map((m) => m.id)).toEqual(['default', 'local/preview']);
+  });
+
+  async function chat(payload) {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`, { origin: BASE });
+    try {
+      await new Promise((ok, bad) => { ws.once('open', ok); ws.once('error', bad); });
+      const events = [];
+      const done = new Promise((ok, bad) => {
+        const timer = setTimeout(() => bad(new Error('OpenCode did not finish')), 5000);
+        ws.on('message', (d) => {
+          const m = JSON.parse(d);
+          if (m.chatId !== 'opencode-test') return;
+          events.push(m.ev);
+          if (m.ev.kind === 'done') { clearTimeout(timer); ok(events); }
+        });
+      });
+      ws.send(JSON.stringify({ type: 'chat:send', chatId: 'opencode-test', provider: 'opencode', ...payload }));
+      return await done;
+    } finally { ws.close(); }
+  }
+
+  it('passes the project, model, prompt and images, then resumes the same chat', async () => {
+    const image = '.studio/ref art.png';
+    fs.writeFileSync(path.join(root, image), 'fixture image');
+    const events = await chat({ prompt: '--attach is text\nDraw my sprite.', model: 'local/preview', images: [image], refs: ['characters/hero.sprite.json'], skills: ['pixel-sprite'] });
+    const { args, prompt, cwd, pwd } = JSON.parse(events.find((e) => e.kind === 'text').text);
+    expect(args).toEqual(['run', '--format', 'json', '--model=local/preview', '--file=' + path.join(root, image)]);
+    expect(prompt).toContain('--attach is text\nDraw my sprite.');
+    expect(prompt).toContain('<skill name="pixel-sprite">');
+    expect(prompt).toContain('Referenced assets: characters/hero.sprite.json');
+    expect(cwd).toBe(root);
+    expect(pwd).toBe(root);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'session', id: 'ses_cosprite' }),
+      expect.objectContaining({ kind: 'tool_start', id: 'call_1', name: 'read' }),
+      expect.objectContaining({ kind: 'tool_result', output: 'sprite read', isError: false }),
+      expect.objectContaining({ kind: 'usage', input: 20, output: 4 }),
+      expect.objectContaining({ kind: 'done', ok: true }),
+    ]));
+    const resumed = await chat({ prompt: 'Now animate it', sessionId: 'ses_cosprite', model: 'default' });
+    expect(JSON.parse(resumed.find((e) => e.kind === 'text').text).args).toEqual(['run', '--format', 'json', '--session=ses_cosprite']);
+  });
+
+  it('reports a structured CLI error even if the exit code is zero', async () => {
+    const events = await chat({ prompt: 'fixture-error' });
+    expect(events).toEqual(expect.arrayContaining([
+      { kind: 'error', text: 'Test model unavailable' },
+      expect.objectContaining({ kind: 'done', ok: false }),
+    ]));
+  });
 });
 
 describe('projects', () => {

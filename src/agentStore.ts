@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { onEvent, sendEvent } from './lib/api';
 import { get as getStudio, set as setStudio } from './store';
 
-export type Provider = 'claude' | 'codex' | 'gemini' | 'shell' | 'custom';
+export type Provider = 'claude' | 'codex' | 'gemini' | 'opencode' | 'shell' | 'custom';
 export type Item =
   | { t: 'user'; text: string; images?: string[]; refs?: string[]; skills?: string[] }
   | { t: 'text'; text: string }
@@ -26,6 +26,7 @@ export const PROVIDER_META: Record<Provider, { name: string; color: string; glyp
   claude: { name: 'Claude Code', color: '#d97757', glyph: '✻', bg: 'rgba(217,119,87,.14)' },
   codex: { name: 'Codex', color: '#F5F5F5', glyph: '>_', bg: 'rgba(255,255,255,.1)' },
   gemini: { name: 'Gemini CLI', color: '#7ea6ff', glyph: '✦', bg: 'rgba(66,133,244,.12)' },
+  opencode: { name: 'OpenCode', color: '#47c9a2', glyph: '◈', bg: 'rgba(71,201,162,.14)' },
   shell: { name: 'Shell', color: '#B3B3B3', glyph: '$', bg: 'rgba(255,255,255,.08)' },
   custom: { name: 'Custom', color: '#B392F0', glyph: '⌘', bg: 'rgba(130,80,223,.12)' },
 };
@@ -43,9 +44,12 @@ export const PERMISSION_MODES: Record<string, { id: string; label: string; color
     { id: 'bypassPermissions', label: 'full access (no sandbox)', color: '#FF7B72' },
   ],
   gemini: [{ id: 'acceptEdits', label: 'YOLO mode', color: '#FF7B72' }, { id: 'default', label: 'default', color: '#B3B3B3' }],
+  opencode: [{ id: 'default', label: 'OpenCode permissions', color: '#B3B3B3' }],
   shell: [{ id: 'default', label: '', color: '#B3B3B3' }],
   custom: [{ id: 'default', label: '', color: '#B3B3B3' }],
 };
+
+export const CLI_PROVIDERS = ['claude', 'codex', 'gemini', 'opencode'] as const;
 
 export interface CatalogModel { id: string; name: string; description: string; efforts: string[] }
 export interface Catalog { provider: string; source: 'cli' | 'fallback'; models: CatalogModel[]; commands: { name: string; description: string }[]; version?: string | null; error?: string }
@@ -159,8 +163,8 @@ export function removeSkill(name: string) { setA((st) => ({ skills: st.skills.fi
 export function addAttachment(a: Attachment) { setA((st) => ({ images: [...st.images, a] })); }
 export function removeAttachment(path: string) { setA((st) => ({ images: st.images.filter((a) => a.path !== path) })); }
 
-export async function loadCatalog(provider: string, refresh = false) {
-  if (!['claude', 'codex', 'gemini'].includes(provider)) return;
+export async function loadCatalog(provider: Provider, refresh = false) {
+  if (!CLI_PROVIDERS.some((p) => p === provider)) return;
   if (!refresh && (A.getState().catalogs[provider] || A.getState().catalogLoading[provider])) return;
   setA((st) => ({ catalogLoading: { ...st.catalogLoading, [provider]: true } }));
   try {
