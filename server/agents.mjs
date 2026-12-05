@@ -1,4 +1,4 @@
-// Drives the locally installed agent CLIs (Claude Code, Codex, Gemini, or any command).
+// Drives the locally installed agent CLIs (Claude Code, Codex, Gemini, OpenCode, or any command).
 // Two ways in:
 //   1. Chat: one headless run per message with JSON streaming, normalised into a common
 //      event stream the UI renders in the CLI's own style.
@@ -12,6 +12,7 @@ export const PROVIDERS = {
   claude: { id: 'claude', name: 'Claude Code', bin: 'claude', env: 'CLAUDE_BIN' },
   codex: { id: 'codex', name: 'Codex', bin: 'codex', env: 'CODEX_BIN' },
   gemini: { id: 'gemini', name: 'Gemini CLI', bin: 'gemini', env: 'GEMINI_BIN' },
+  opencode: { id: 'opencode', name: 'OpenCode', bin: 'opencode', env: 'OPENCODE_BIN' },
 };
 
 const binCache = new Map();
@@ -59,7 +60,9 @@ export async function detectProviders(refresh = false) {
 // ---------------------------------------------------------------------------------------
 // Model catalogs: ask the CLI itself which models (and thinking efforts) it offers.
 
+const openCodeDefault = { id: 'default', name: 'Default', description: 'The model selected in OpenCode', efforts: [] };
 const FALLBACK = {
+  opencode: [openCodeDefault],
   claude: [
     { id: 'default', name: 'Default', description: 'The CLI default', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
     { id: 'opus', name: 'Opus', description: '', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
@@ -114,16 +117,31 @@ function claudeCatalog(cwd) {
   });
 }
 
+async function openCodeCatalog(cwd) {
+  const bin = await resolveBin('opencode', 'OPENCODE_BIN');
+  if (!bin) throw new Error('opencode is not on your PATH');
+  const env = { ...await loginEnv(), PWD: cwd };
+  const stdout = await new Promise((resolve, reject) => {
+    execFile(bin, ['models'], { cwd, env, timeout: 10000 }, (err, output) => err ? reject(err) : resolve(output));
+  });
+  const ids = [...new Set(stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w.-]+\/[\w.:/-]+$/.test(line)))];
+  return { models: [openCodeDefault, ...ids.map((id) => ({ id, name: id, description: '', efforts: [] }))], commands: [] };
+}
+
 export async function modelCatalog(provider, cwd, refresh = false) {
-  if (!refresh && catalogCache.has(provider)) return catalogCache.get(provider);
+  const key = provider === 'opencode' ? `opencode:${cwd}` : provider;
+  if (!refresh && catalogCache.has(key)) return catalogCache.get(key);
   let out;
   if (provider === 'claude') {
     try { out = { provider, source: 'cli', ...(await claudeCatalog(cwd)) }; }
     catch (e) { out = { provider, source: 'fallback', models: FALLBACK.claude, commands: [], error: String(e.message || e) }; }
+  } else if (provider === 'opencode') {
+    try { out = { provider, source: 'cli', ...(await openCodeCatalog(cwd)) }; }
+    catch (e) { out = { provider, source: 'fallback', models: FALLBACK.opencode, commands: [], error: String(e.message || e) }; }
   } else {
     out = { provider, source: 'fallback', models: FALLBACK[provider] || [], commands: [] };
   }
-  if (out.source === 'cli') catalogCache.set(provider, out);
+  if (out.source === 'cli') catalogCache.set(key, out);
   return out;
 }
 
@@ -159,7 +177,7 @@ function lines(stream, cb) {
 export class ChatRun {
   /**
    * @param {object} o
-   * @param {'claude'|'codex'|'gemini'|'custom'} o.provider
+   * @param {'claude'|'codex'|'gemini'|'opencode'|'custom'} o.provider
    * @param {string} o.prompt
    * @param {string} o.cwd
    * @param {string|null} o.sessionId
@@ -199,6 +217,14 @@ export class ChatRun {
       args = ['-p', prompt];
       if (this.permissionMode === 'bypassPermissions' || this.permissionMode === 'acceptEdits') args.push('--yolo');
       if (this.model && this.model !== 'default') args.push('-m', this.model);
+    } else if (provider === 'opencode') {
+      bin = await resolveBin('opencode', 'OPENCODE_BIN');
+      // OpenCode uses PWD to resolve its project even when the child already has a cwd.
+      env.PWD = this.cwd;
+      args = ['run', '--format', 'json'];
+      if (this.model && this.model !== 'default') args.push('--model=' + this.model);
+      if (this.sessionId) args.push('--session=' + this.sessionId);
+      for (const img of this.images || []) args.push('--file=' + img);
     } else {
       const tpl = this.customCommand || 'echo {prompt}';
       const quoted = "'" + prompt.replace(/'/g, `'\\''`) + "'";
@@ -209,25 +235,32 @@ export class ChatRun {
       this.emit({ kind: 'done', ok: false });
       return;
     }
+    if (this.stopped) { this.emit({ kind: 'done', ok: false, interrupted: true }); return; }
     this.startedAt = Date.now();
     this.emit({ kind: 'start', provider, command: [bin, ...args.map((a) => (a === prompt ? '<prompt>' : a))].join(' ') });
-    const child = spawn(bin, args, { cwd: this.cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const structured = provider === 'claude' || provider === 'codex' || provider === 'opencode';
+    const child = spawn(bin, args, { cwd: this.cwd, env, stdio: [provider === 'opencode' ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
     this.child = child;
-    const parse = provider === 'claude' ? this.onClaude.bind(this) : provider === 'codex' ? this.onCodex.bind(this) : (l) => this.emit({ kind: 'text_delta', text: l + '\n' });
+    const parse = provider === 'claude' ? this.onClaude.bind(this) : provider === 'codex' ? this.onCodex.bind(this) : provider === 'opencode' ? this.onOpenCode.bind(this) : (l) => this.emit({ kind: 'text_delta', text: l + '\n' });
     lines(child.stdout, (l) => {
-      if (provider === 'claude' || provider === 'codex') {
+      if (structured) {
         let j; try { j = JSON.parse(l); } catch { this.emit({ kind: 'raw', text: l }); return; }
         try { parse(j); } catch (e) { this.emit({ kind: 'raw', text: l }); }
       } else parse(l);
     });
+    if (provider === 'opencode') {
+      // stdin preserves the prompt exactly, even when it starts with a CLI flag or contains newlines.
+      child.stdin.on('error', () => {}); // an early CLI exit is reported by the child
+      child.stdin.end(prompt);
+    }
     let stderr = '';
     child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (d) => { stderr += d; if (provider !== 'claude' && provider !== 'codex') this.emit({ kind: 'stderr', text: d }); });
+    child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); if (!structured) this.emit({ kind: 'stderr', text: d }); });
     child.on('error', (e) => this.emit({ kind: 'error', text: String(e.message || e) }));
     child.on('close', (code) => {
-      if (code && !this.stopped && stderr.trim() && (provider === 'claude' || provider === 'codex')) this.emit({ kind: 'error', text: stderr.trim().slice(-2000) });
+      if (code && !this.stopped && !this.openCodeError && stderr.trim() && structured) this.emit({ kind: 'error', text: stderr.trim().slice(-2000) });
       this.emit({ kind: 'text_end' });
-      this.emit({ kind: 'done', ok: code === 0 && !this.stopped, interrupted: this.stopped, code, durationMs: Date.now() - this.startedAt });
+      this.emit({ kind: 'done', ok: code === 0 && !this.stopped && !this.openCodeError, interrupted: this.stopped, code, durationMs: Date.now() - this.startedAt });
     });
   }
 
@@ -280,6 +313,36 @@ export class ChatRun {
       if (j.session_id) this.emit({ kind: 'session', id: j.session_id });
       this.emit({ kind: 'result', costUsd: j.total_cost_usd, durationMs: j.duration_ms, turns: j.num_turns, isError: j.is_error, usage: j.usage, text: j.subtype !== 'success' ? j.result || j.subtype : undefined });
       return;
+    }
+  }
+
+  // OpenCode `run --format json` emits completed message parts as JSON lines.
+  onOpenCode(j) {
+    if (j.sessionID && j.sessionID !== this.openCodeSession) {
+      this.openCodeSession = j.sessionID;
+      this.emit({ kind: 'session', id: j.sessionID });
+    }
+    const p = j.part || {};
+    if (j.type === 'text' && typeof p.text === 'string') this.emit({ kind: 'text', text: p.text });
+    if (j.type === 'reasoning' && typeof p.text === 'string') this.emit({ kind: 'thinking', text: p.text });
+    if (j.type === 'tool_use' && p.callID && p.state) {
+      const { input, output, error, status, title } = p.state;
+      this.emit({ kind: 'tool_start', id: p.callID, name: p.tool, summary: title || summarizeToolInput(p.tool, input), input });
+      this.emit({ kind: 'tool_result', id: p.callID, output: toolResultText(error ?? output), isError: status === 'error' });
+    }
+    if (j.type === 'step_finish') {
+      const cost = Number(p.cost) || 0;
+      this.emit({ kind: 'result', costUsd: cost });
+      this.openCodeTokens ||= { input: 0, output: 0 };
+      this.openCodeTokens.input += Number(p.tokens?.input) || 0;
+      this.openCodeTokens.output += Number(p.tokens?.output) || 0;
+      this.emit({ kind: 'usage', ...this.openCodeTokens });
+    }
+    if (j.type === 'error') {
+      const error = j.error;
+      const message = error?.data?.message || error?.message || (typeof error === 'string' ? error : error?.name) || 'OpenCode could not complete the run.';
+      if (this.openCodeError !== message) this.emit({ kind: 'error', text: message });
+      this.openCodeError = message;
     }
   }
 
@@ -350,6 +413,15 @@ export async function spawnPty({ provider, cwd, cols, rows, model, effort, permi
   const env = await loginEnv();
   env.TERM = 'xterm-256color';
   env.COLORTERM = 'truecolor';
+  if (provider === 'opencode') {
+    env.PWD = cwd;
+    const bin = await resolveBin('opencode', 'OPENCODE_BIN');
+    if (!bin) throw new Error('OpenCode CLI was not found on your PATH. Install it, or set OPENCODE_BIN to its full path.');
+    const args = [];
+    if (model) args.push('--model=' + model);
+    if (resume) args.push('--session=' + resume);
+    return pty.spawn(bin, args, { name: 'xterm-256color', cols: cols || 100, rows: rows || 30, cwd, env });
+  }
   let cmd = '';
   const q = (s) => "'" + String(s).replace(/'/g, `'\\''`) + "'";
   if (provider === 'claude') {

@@ -1,6 +1,6 @@
 # cosprite
 
-**Cooperative sprite making with AI.** Claude Code (or Codex, or Gemini CLI) designs, draws and animates
+**Cooperative sprite making with AI.** Claude Code (or Codex, Gemini CLI, or OpenCode) designs, draws and animates
 your game art in your project folder; cosprite is where you see it, organise it, review it and
 make the small, precise changes. Everything the agent writes appears live in the editor and stays
 undoable with ⌘Z.
@@ -32,6 +32,8 @@ undoable with ⌘Z.
   (Claude subscription or Anthropic Console account). [Docs](https://docs.claude.com/en/docs/claude-code)
 - **Codex CLI**: `npm install -g @openai/codex`, then run `codex` once and sign in. [Repo](https://github.com/openai/codex)
 - **Gemini CLI**: `npm install -g @google/gemini-cli`, then run `gemini` once and sign in. [Repo](https://github.com/google-gemini/gemini-cli)
+
+- **OpenCode**: install the [OpenCode CLI](https://opencode.ai/docs/), run `opencode` once to connect a model provider, then select **OpenCode** in the agent picker. Chat uses your OpenCode permissions; use Terminal for interactive permission prompts.
 
 cosprite runs these CLIs with your own sign-in; it never asks for or stores API keys.
 
@@ -68,7 +70,7 @@ lives in `samples/neon-rooftop/` and has its own README.
 | `--workspace <folder>` | `COSPRITE_WORKSPACE` | last project, else the sample | Open this folder as the project |
 | `--no-open` | | | Don't open a browser tab |
 | | `COSPRITE_HOME` | `~/.cosprite` | Where the list of your projects is kept |
-| | `CLAUDE_BIN`, `CODEX_BIN`, `GEMINI_BIN` | found on `PATH` | Full path to an agent CLI |
+| | `CLAUDE_BIN`, `CODEX_BIN`, `GEMINI_BIN`, `OPENCODE_BIN` | found on `PATH` | Full path to an agent CLI |
 
 Pass flags after `--` with npm, or run the server directly:
 
@@ -96,9 +98,9 @@ npm run build        # production build into dist/
   another port: `npm start -- --port 4800` (or `COSPRITE_PORT=4800 npm start`).
 - **"Claude Code CLI was not found on your PATH".** Check `claude --version` works in a terminal. If
   it is installed somewhere npm's global bin isn't on `PATH` (common with nvm or a GUI-launched
-  shell), point to it: `CLAUDE_BIN="$(which claude)" npm start`. Same for `CODEX_BIN` / `GEMINI_BIN`.
-- **The agent says you're not signed in.** Run the CLI once in a terminal (`claude`, `codex` or
-  `gemini`) and complete its sign-in, then send the message again.
+  shell), point to it: `CLAUDE_BIN="$(which claude)" npm start`. Same for `CODEX_BIN` / `GEMINI_BIN` / `OPENCODE_BIN`.
+- **The agent says you're not signed in.** Run the CLI once in a terminal (`claude`, `codex`, `gemini`, or
+  `opencode`) and complete its sign-in, then send the message again.
 - **Blank page or old UI after pulling changes.** Run `npm install && npm start` so `dist/` is rebuilt.
 - **`npm install` complains about the Node version.** Upgrade to Node 20+ (`node -v`).
 
@@ -153,9 +155,9 @@ bin/sprite.mjs  Small CLI for agents and humans (render, info, convert)
 tests/          Vitest: parsers, server API, security guards
 ```
 
-How the agents are driven: chat mode runs `claude -p --output-format stream-json` (or `codex exec --json`)
+How the agents are driven: chat mode runs `claude -p --output-format stream-json` (or `codex exec --json`, `opencode run --format json`, or another provider’s headless command)
 per message and resumes the same session; terminal mode runs the interactive CLI in a pseudo-terminal.
-Model lists come from Claude Code's `initialize` handshake; connectors from `claude mcp list`.
+Model lists come from Claude Code's `initialize` handshake or `opencode models`; connectors from `claude mcp list`.
 
 ## Security
 
