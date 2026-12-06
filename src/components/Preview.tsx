@@ -60,7 +60,7 @@ export function AssetThumb({ path, size = 'md', kind }: { path: string; size?: '
   const sm = size === 'sm';
   switch (k) {
     case 'sprite': case 'aseprite': return <img src={api.previewUrl(path, ver, 1)} />;
-    case 'image': case 'vector': return <img src={api.fileUrl(path, ver)} />;
+    case 'image': case 'vector': return <img src={path.endsWith('.vector.json') ? api.previewUrl(path, ver, 1) : api.fileUrl(path, ver)} />;
     case 'video': return <span className="vthumb"><video src={api.fileUrl(path, ver) + '#t=0.1'} muted preload="metadata" /><I.playFill size={sm ? 10 : 16} /></span>;
     case 'audio': case 'tracker': return (
       <button className={'athumb-audio ' + (k === 'tracker' ? 'tracker ' : '') + (playing ? 'on' : '')} onClick={(e) => { e.stopPropagation(); togglePlay(path); }} title={playing ? 'Pause' : 'Play'}>

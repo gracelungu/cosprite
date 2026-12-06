@@ -13,11 +13,11 @@ describe('skills', () => {
     expect(meta).toEqual({ name: 'x', description: 'Use when: a "b"' });
     expect(body.trim()).toBe('# Body');
   });
-  it('seeds the four sprite skills and lists only project skills', async () => {
+  it('seeds the sprite, vector and rig skills and lists only project skills', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-skills-'));
     await seedSkills(root, '/app');
     const names = (await listSkills(root)).map((s) => s.name);
-    expect(names).toEqual(['animation-cycle', 'pixel-sprite', 'sprite-from-reference', 'tileset']);
+    expect(names).toEqual(['animation-cycle', 'pixel-sprite', 'rig-animate', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-trace']);
     // an edited skill is never overwritten by seeding again
     const f = path.join(root, '.claude/skills/tileset/SKILL.md');
     fs.writeFileSync(f, '---\nname: tileset\ndescription: mine\n---\nmine');

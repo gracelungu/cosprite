@@ -187,6 +187,16 @@ app.delete('/api/file', wrap(async (req, res) => {
 // Server-side PNG render of a sprite (used for thumbnails and by agents through the CLI).
 app.get('/api/preview', wrap(async (req, res) => {
   const abs = resolveIn(ROOT, req.query.path);
+  if (/\.vector\.json$/i.test(abs)) {
+    // vector drawings preview as SVG (rest pose, or a clip frame with ?clip=&frame=)
+    const { parseVector } = await import('../shared/vector/model.js');
+    const { toSVG } = await import('../shared/vector/svg.js');
+    const doc = parseVector(await fsp.readFile(abs, 'utf8'));
+    let pose;
+    if (req.query.clip && doc.rig) { const { createPlayer } = await import('../shared/rig/evaluate.js'); pose = createPlayer(doc, String(req.query.clip)).frame(Number(req.query.frame || 0)); }
+    const k = Math.min(1, 320 / Math.max(doc.width, doc.height)) * Number(req.query.scale || 1);
+    return res.set('Cache-Control', 'no-store').type('image/svg+xml').send(toSVG(doc, { scale: k, pose }));
+  }
   const doc = /\.(aseprite|ase)$/i.test(abs) ? readAseprite(await fsp.readFile(abs)) : parseSprite(await fsp.readFile(abs, 'utf8'));
   const png = renderSprite(doc, { frame: Number(req.query.frame || 0), scale: Number(req.query.scale || 1), sheet: req.query.sheet === '1' });
   res.set('Cache-Control', 'no-store').type('png').send(png);

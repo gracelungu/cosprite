@@ -1,3 +1,5 @@
+import { vget } from './vector/vstore';
+import { VM } from './vector/lib';
 import { create } from 'zustand';
 import { onEvent, sendEvent } from './lib/api';
 import { get as getStudio, set as setStudio } from './store';
@@ -122,6 +124,13 @@ export function studioContext(): string {
     parts.push(`frame=${s.frame + 1}/${s.doc.frames.length}`);
     parts.push(`layer="${s.doc.layers[s.layer]?.name}" (id ${s.doc.layers[s.layer]?.id})`);
     if (s.selection) parts.push(`selection=x${s.selection.x} y${s.selection.y} w${s.selection.w} h${s.selection.h}`);
+  } else if (s.view === 'vector' && vget().path && vget().doc) {
+    const v = vget(), d = v.doc!;
+    parts.push(`open=${v.path} (vector ${d.width}×${d.height}${d.rig ? `, rig ${d.rig.bones.length} bones, clips: ${(d.clips || []).map((c: any) => c.id).join('/') || 'none'}` : ''})`);
+    const names = v.sel.map((id) => { const n = VM.findNode(d, id); return n ? `${n.name || n.type} (id ${n.id})` : null; }).filter(Boolean);
+    if (names.length) parts.push(`selected=${names.join('; ')}`);
+    if (v.scope) parts.push(`inside group ${v.scope}`);
+    if (v.clip) parts.push(`clip=${v.clip} frame=${v.frame + 1}`);
   } else if (s.view === 'scene' && s.scenePath && s.scene) {
     parts.push(`open=${s.scenePath} (scene ${s.scene.viewport.width}×${s.scene.viewport.height}, ${s.scene.objects.length} objects)`);
     const sel = s.scene.objects.filter((o) => s.sceneSel.includes(o.id)).map((o) => `${o.name}@${o.x},${o.y}`);

@@ -5,14 +5,20 @@ import { VIEWPORT_PRESETS } from '../../shared/spritefmt.js';
 import { api, EngineDef } from '../lib/api';
 import { I } from './Icons';
 import { exportPNG, exportSheet, exportGIF } from '../actions';
+import { newVector } from '../vector/vstore';
+import { setView } from '../store';
 
-export function newAssetDialog(dir = '', initial: 'sprite' | 'scene' | 'folder' = 'sprite') {
+type NewKind = 'sprite' | 'vector' | 'scene' | 'folder';
+const VSIZES: [string, number, number][] = [['Square 1080', 1080, 1080], ['Portrait 9:16', 1080, 1920], ['Landscape 16:9', 1920, 1080], ['Icon 512', 512, 512]];
+
+export function newAssetDialog(dir = '', initial: NewKind = 'sprite') {
   return showDialog((close) => <NewAsset dir={dir} initial={initial} close={close} />);
 }
 
-function NewAsset({ dir, initial, close }: { dir: string; initial: 'sprite' | 'scene' | 'folder'; close: () => void }) {
+function NewAsset({ dir, initial, close }: { dir: string; initial: NewKind; close: () => void }) {
   const [kind, setKind] = useState(initial);
-  const [name, setName] = useState(initial === 'scene' ? 'level' : initial === 'folder' ? 'folder' : 'sprite');
+  const [name, setName] = useState(initial === 'scene' ? 'level' : initial === 'folder' ? 'folder' : initial === 'vector' ? 'drawing' : 'sprite');
+  const [vw, setVw] = useState(1080), [vh, setVh] = useState(1080), [vbg, setVbg] = useState(true);
   const [w, setW] = useState(32), [h, setH] = useState(32), [frames, setFrames] = useState(1);
   const [preset, setPreset] = useState('pc');
   const layout = get().info?.project?.layout;
@@ -24,6 +30,7 @@ function NewAsset({ dir, initial, close }: { dir: string; initial: 'sprite' | 's
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
     if (kind === 'sprite') await newSprite(folder, name, w, h, frames);
+    else if (kind === 'vector') { await newVector(folder, name, vw, vh, vbg ? '#ffffff' : null); await refreshTree(); setView('vector'); try { localStorage.setItem('drawMode', 'vector'); } catch {} }
     else if (kind === 'scene') await newScene(folder, name, VIEWPORT_PRESETS.find((p: any) => p.id === preset) || VIEWPORT_PRESETS[0]);
     else { await api.mkdir((folder ? folder + '/' : '') + name); await refreshTree(); }
     close();
@@ -33,7 +40,7 @@ function NewAsset({ dir, initial, close }: { dir: string; initial: 'sprite' | 's
       <h2>New {kind}</h2>
       <p>Saved into {get().info?.project?.name || 'your project'}{layout ? ` using the ${layout.name} folder layout` : ''}, where the agents can see it too.</p>
       <div className="seg" style={{ marginBottom: 14 }}>
-        {(['sprite', 'scene', 'folder'] as const).map((k) => <button type="button" key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setName(k === 'scene' ? 'level' : k); if (k === 'scene') { setCat('scenes'); setFolder(folderFor('scenes')); } }}>{k[0].toUpperCase() + k.slice(1)}</button>)}
+        {(['sprite', 'vector', 'scene', 'folder'] as const).map((k) => <button type="button" key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setName(k === 'scene' ? 'level' : k === 'vector' ? 'drawing' : k); if (k === 'scene') { setCat('scenes'); setFolder(folderFor('scenes')); } }}>{k === 'sprite' ? 'Pixel sprite' : k === 'vector' ? 'Vector drawing' : k[0].toUpperCase() + k.slice(1)}</button>)}
       </div>
       {kind === 'sprite' && layout && (
         <div className="cats">
@@ -53,6 +60,19 @@ function NewAsset({ dir, initial, close }: { dir: string; initial: 'sprite' | 's
             <div className="field"><span className="k">H</span><input type="number" min={1} max={1024} value={h} onChange={(e) => setH(+e.target.value)} /></div>
           </div>
           <div className="row"><label>Frames</label><div className="field"><input type="number" min={1} max={256} value={frames} onChange={(e) => setFrames(Math.max(1, +e.target.value))} /></div></div>
+        </>
+      )}
+      {kind === 'vector' && (
+        <>
+          <div className="presets" style={{ marginTop: 12 }}>
+            {VSIZES.map(([label, a, b]) => <button type="button" key={label} className={vw === a && vh === b ? 'on' : ''} onClick={() => { setVw(a); setVh(b); }}>{label}</button>)}
+          </div>
+          <div className="row">
+            <label>Size</label>
+            <div className="field"><span className="k">W</span><input type="number" min={1} max={16384} value={vw} onChange={(e) => setVw(+e.target.value)} /></div>
+            <div className="field"><span className="k">H</span><input type="number" min={1} max={16384} value={vh} onChange={(e) => setVh(+e.target.value)} /></div>
+          </div>
+          <div className="row"><label>Background</label><div className="seg"><button type="button" className={vbg ? 'on' : ''} onClick={() => setVbg(true)}>White</button><button type="button" className={!vbg ? 'on' : ''} onClick={() => setVbg(false)}>Transparent</button></div></div>
         </>
       )}
       {kind === 'scene' && (

@@ -11,6 +11,7 @@ export function kindOfPath(p: string): AssetKind {
   const n = p.toLowerCase();
   if (n.endsWith('.sprite.json')) return 'sprite';
   if (n.endsWith('.scene.json')) return 'scene';
+  if (n.endsWith('.vector.json')) return 'vector';
   return EXT[n.split('.').pop() || ''] || 'file';
 }
 export interface TreeNode { name: string; path: string; type: 'dir' | 'file'; kind?: AssetKind; size?: number; mtime?: number; children?: TreeNode[] }

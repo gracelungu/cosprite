@@ -5,6 +5,7 @@
 //   2. Terminal: the real interactive CLI inside a pseudo-terminal, piped to xterm.js.
 import { spawn, execFile } from 'node:child_process';
 import os from 'node:os';
+import path from 'node:path';
 
 const SHELL = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/bash');
 
@@ -41,6 +42,9 @@ export async function loginEnv() {
   }
   const env = { ...process.env, FORCE_COLOR: '1' };
   if (loginPath) env.PATH = loginPath;
+  // the skills run `node bin/*.mjs`: make sure the node running cosprite is on the agent's PATH
+  const nodeDir = path.dirname(process.execPath);
+  if (!(env.PATH || '').split(path.delimiter).includes(nodeDir)) env.PATH = (env.PATH ? env.PATH + path.delimiter : '') + nodeDir;
   delete env.CLAUDECODE; // allow launching Claude Code from inside a Claude Code session
   return env;
 }
