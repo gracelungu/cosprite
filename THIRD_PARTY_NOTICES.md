@@ -12,6 +12,8 @@ cosprite is MIT licensed (see [LICENSE](LICENSE)). It ships or loads these third
 | [React](https://react.dev/), [zustand](https://github.com/pmndrs/zustand) | UI | MIT |
 | [Express](https://expressjs.com/), [ws](https://github.com/websockets/ws), [chokidar](https://github.com/paulmillr/chokidar) | Local server, live updates | MIT |
 | [pngjs](https://github.com/pngjs/pngjs), [gifenc](https://github.com/mattdesl/gifenc) | PNG and GIF encoding | MIT |
+| [Paper.js](http://paperjs.org/) | Vector boolean operations | MIT |
+| [resvg-js](https://github.com/yisibl/resvg-js) (`@resvg/resvg-js`, optional) | Rendering vector drawings to PNG, GIF and MP4 from the CLI | MPL-2.0 |
 
 The design language follows the open Designer app's tokens (light and dark). The Claude Code, Codex and
 Gemini CLIs are separate products you install yourself; cosprite only runs them.
