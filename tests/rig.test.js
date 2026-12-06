@@ -115,6 +115,9 @@ describe('rig evaluation', () => {
     expect(m[1].y).toBe(0);
     const half = evaluate(ctx, { 'param:happy': 0.5 });
     expect(parsePath(half.nodes.mouth.d)[0].pts[0].y).toBe(-2);
+    // a parameter left at its default does not override a swap the clip keys itself
+    expect(evaluate(ctx, { 'switch:eyes': 'shut' }).nodes.eyes.active).toBe('shut');
+    expect(evaluate(ctx, { 'switch:eyes': 'shut', 'param:happy': 0 }).nodes.eyes.active).toBe('open');
     // params clamp to their range
     expect(evaluate(ctx, { 'param:happy': 5 }).params.happy).toBe(1);
   });

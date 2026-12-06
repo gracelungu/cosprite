@@ -121,7 +121,11 @@ export function applyDrivers(rig, channels) {
       if (d.map) y = mapValue(d.map, x);
       else y = x * (d.factor ?? 1) + (d.offset || 0);
       if (y === undefined) continue;
-      if (typeof y !== 'number') { out[d.target] = y; continue; }
+      if (typeof y !== 'number') {
+        // a swap from a parameter left at its default must not hide the clip's own swap keys
+        if (typeof channels['param:' + p.id] !== 'number' && out[d.target] !== undefined) continue;
+        out[d.target] = y; continue;
+      }
       const t = parseTarget(d.target);
       const isScale = t && SCALE_PROPS.has(t.prop);
       const prev = out[d.target];
