@@ -90,5 +90,8 @@ Lessons that cost us time:
 - `references/worked-pim.md`, `references/worked-trace-to-rig.md`: the two builds above, step by
   step, with the ops.
 
-The design document for the whole system is `{{APP}}/docs/vector-and-rig.md`, and the full script
-that builds Pim is `{{APP}}/samples/rig-demo/build-pim.mjs`.
+- `references/build-pim.mjs`: the complete script that draws, rigs and animates Pim, to read as an
+  example (it runs from the app folder, `{{APP}}/samples/rig-demo/`).
+
+The design document for the whole system is `{{APP}}/docs/vector-and-rig.md` (outside the project:
+reading it may need the user's approval; everything you need is in this folder).

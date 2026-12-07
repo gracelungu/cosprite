@@ -197,4 +197,13 @@ describe('analysis', () => {
     const pop = analyzeClip(doc, 'pop');
     expect(JSON.stringify(pop.warnings)).toMatch(/pop|snap|jump/i);
   });
+  it('measures a bone range across the ±180° seam without wrapping', () => {
+    let doc = armDoc();
+    doc.rig.ik = [];
+    // the arm points right (0°); swing it to ±170°-ish so its world angle crosses 180°
+    doc = applyOps(doc, [{ op: 'setKeys', clip: 'wrap', target: 'bone:upper', keys: [{ f: 0, v: 170 }, { f: 12, v: 190 }, { f: 24, v: 170 }] }]).doc;
+    const r = analyzeClip(doc, 'wrap').bones.upper.range;
+    expect(r).toBeGreaterThan(15);
+    expect(r).toBeLessThan(25);
+  });
 });

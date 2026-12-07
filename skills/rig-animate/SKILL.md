@@ -44,8 +44,18 @@ holds, then settles back" is a plan; "make him talk" is not. Pick the style from
 3. **Additive layers**: `{ "op": "motion", "clip": "talk", "type": "idle", "mode": "add",
    "amount": 0.6 }` for breathing under everything, then `blink` with `mode: "add"`. Blink on head
    turns and before big moves, not on a metronome.
-4. **Style last**: `{ "op": "style", "clip": "talk", "style": "limited-tv" }` re-times the whole
-   clip together. Applying it before you add layers leaves them un-styled.
+4. **Style after the layers**: `{ "op": "style", "clip": "talk", "style": "limited-tv" }` re-times the
+   whole clip together (holds, stepping, eases). It also **scales body channels** (limited-tv to about
+   55%, anime-limited 75%, rubber-hose 135%) while face channels keep full strength. So: library
+   motions and layers → `style` → then hand-key the acting accents you want at exact angles (a 35°
+   gesture stays 35°; give those keys the style's eases and holds yourself, e.g. `snap` and a repeated
+   value). Applying the style before the layers leaves the layers un-styled.
+5. **Re-keying a channel**: `setKeys` replaces the keys but keeps any modifiers already on that track
+   (a `sine` or `noise` from a library motion). Pass `"modifiers": []` to clear them.
+
+Waves and points on characters with big heads or wide bodies: the default arm raise can cross the
+face. Raise less (`height`), key `bone:upperarm_r.rotation` further out to the side, and check the
+sheet for the hand covering the face.
 
 Walks: the library walk is in place. To cross the frame, key `bone:root.x` at the stride speed
 (about `0.8 × leg length` per half cycle) and check `foot-slide`. Loops: end on the first pose so

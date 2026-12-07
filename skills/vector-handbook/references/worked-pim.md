@@ -1,8 +1,9 @@
 # Worked example: Pim, drawn and rigged from scratch
 
 Pim is cosprite's sample character. He was made entirely through code and ops, the way an agent
-works, to prove the whole chain. Full script: `{{APP}}/samples/rig-demo/build-pim.mjs`; the result
-is `{{APP}}/samples/rig-demo/pim.vector.json` (open it with `rig info` to see a finished rig).
+works, to prove the whole chain. Full script: `.claude/skills/vector-handbook/references/build-pim.mjs`
+(a copy of `{{APP}}/samples/rig-demo/build-pim.mjs`); the result is
+`{{APP}}/samples/rig-demo/pim.vector.json` (`rig info` on it shows a finished rig).
 
 ## 1. Plan the puppet before drawing
 

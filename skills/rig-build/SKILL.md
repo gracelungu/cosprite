@@ -8,8 +8,8 @@ description: Use when giving a cosprite vector drawing bones and controls (riggi
 The rig lives inside the `.vector.json` (`rig`). Never hand-edit it: write ops and run
 `{{RIG}} apply <doc> ops.json`; the list is atomic and errors name the op. Background and the two
 builds we have done: the `vector-handbook` skill. Every op and its arguments:
-`.claude/skills/vector-handbook/references/rig-ops.md`. A finished rig to read:
-`{{RIG}} info {{APP}}/samples/rig-demo/pim.vector.json`.
+`.claude/skills/vector-handbook/references/rig-ops.md`. A finished rig, built step by step:
+`.claude/skills/vector-handbook/references/worked-pim.md` and `build-pim.mjs` next to it.
 
 ## 0. Is the art ready?
 
@@ -80,7 +80,8 @@ drawing.
 ## 6. Check the rig before animating
 
 1. `{{RIG}} info <doc>`: no errors; read the warnings (`skin-rows`, `skin-sum`, `unbound`).
-2. Test poses in a throwaway clip: key extreme rotations (arm up 120°, knee bent, head ±30°,
+2. Test poses in a throwaway clip: `addClip` `test` with a short `length` (one frame per pose,
+   e.g. 8), then key extreme rotations (arm up 120°, knee bent, head ±30°,
    `head_turn` ±1, every mouth) with `setKeys`, then `{{RIG}} sheet <doc> .studio/tmp/test.png
    --clip test --every 1` and look for cracks, gaps, smears and parts left behind. Fix by
    re-skinning with other bones or `power`/`smooth`, or by fixing the art's overlaps. Then

@@ -89,7 +89,9 @@ export function analyzeClip(doc, clipRef, opts = {}) {
     const acc = v.slice(1).map((x, i) => x - v[i]);
     const jerk = acc.slice(1).map((x, i) => Math.abs(x - acc[i]));
     const peak = Math.max(0, ...v.map(Math.abs));
-    const range = Math.max(...a) - Math.min(...a);
+    // unwrap so a bone crossing ±180° does not read as a 300°+ swing
+    const u = [a[0]]; for (let i = 1; i < a.length; i++) u.push(u[i - 1] + normDeg(a[i] - a[i - 1]));
+    const range = Math.max(...u) - Math.min(...u);
     let pops = 0;
     for (let i = 1; i < v.length - 1; i++) if (Math.abs(v[i]) > 25 && Math.abs(v[i]) > 4 * (Math.abs(v[i - 1]) + Math.abs(v[i + 1]) + 1)) pops++;
     if (range > 0.5) bones[b.id] = { range: R(range, 1), peakDegPerFrame: R(peak, 1), meanJerk: R(jerk.reduce((s, x) => s + x, 0) / Math.max(1, jerk.length), 2), pops };

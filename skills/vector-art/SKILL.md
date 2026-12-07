@@ -29,7 +29,10 @@ Background and lessons: the `vector-handbook` skill. Full format:
   continuing under the arm. Gaps open up at every joint that doesn't overlap.
 - **Limbs as thick round-capped strokes** (`fill: null`, `stroke.width` 25–45, `cap`/`join`
   `round`) along the limb's centre line bend cleanly when skinned (the rubber-hose way Pim is
-  built). Limbs as closed outlines also work; give them 3–5 anchors per segment so they can bend.
+  built). For an **outlined** limb, use two strokes on the same centre line: a dark one a few px
+  wider underneath (the outline) and the colour on top, starting a little further in at the
+  shoulder or hip so the outline does not show inside the body; skin both to the same bones.
+  Limbs as closed outlines also work; give them 3–5 anchors per segment so they can bend.
 - **Rigid parts as closed shapes**: heads, hands, shoes, props.
 - **Faces as switches**: `switch` nodes for the eyes (`open`, `half`, `closed`) and the mouth
   (`rest`, `A`, `O`, `MBP` at least; ten visemes for real dialogue: `rest A E O U MBP FV L WQ etc`).
@@ -52,7 +55,7 @@ Background and lessons: the `vector-handbook` skill. Full format:
 - SVG is fine as a source: write SVG and convert with `{{VECTOR}} from-svg in.svg out.vector.json`
   (gradients, groups and transforms survive; it warns about what it drops).
 - For many parts, write a small Node script that builds the JSON (see
-  `{{APP}}/samples/rig-demo/build-pim.mjs`) instead of typing thousands of numbers by hand.
+  `.claude/skills/vector-handbook/references/build-pim.mjs`) instead of typing thousands of numbers by hand.
 
 ## 4. Check your work, then hand over
 
