@@ -321,8 +321,12 @@ paths a model can look at as one image.
 **In the editor.** A rig bar for rigged documents (clip, play, scrub, step), a bones overlay,
 parameter sliders and an Analyze button. Posing previews do not change the art.
 
-**AI.** Three new skills (`vector-art`, `vector-trace`, `rig-animate`) and a vector section in the
-agent guide. The demo character Pim (`samples/rig-demo/build-pim.mjs`) was rigged and animated
+**AI.** Six skills shipped as folders in `skills/` and seeded into every project
+(`.claude/skills/`): `vector-handbook` (how the system is built, how we made Pim and a character
+cut from a traced frame, and full references for the format, every rig op, the editor and the
+analyze warnings), `vector-art`, `vector-trace`, `vector-edit`, `rig-build` and `rig-animate`. A
+manifest in each seeded folder lets new app versions update the files a user has not edited. Plus
+a vector section in the agent guide. The demo character Pim (`samples/rig-demo/build-pim.mjs`) was rigged and animated
 entirely through ops, the way an agent would do it.
 
 **Not built yet** (phase 2 and later): a bone tool, pose mode and weight painting in the editor;

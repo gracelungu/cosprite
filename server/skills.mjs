@@ -1,9 +1,12 @@
 // Skills: SKILL.md folders from ~/.claude/skills and <workspace>/.claude/skills, plus the
-// built-in sprite skills this app seeds into the workspace on startup.
+// built-in sprite skills and the bundled skill folders (skills/) this app seeds into the workspace
+// on startup.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 export function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
@@ -45,18 +48,6 @@ export async function listSkills(root) {
 // Built-in skills
 
 function builtins(cli) {
-  const vcli = path.join(path.dirname(cli), 'vector.mjs');
-  const rcli = path.join(path.dirname(cli), 'rig.mjs');
-  const docs = path.join(path.dirname(path.dirname(cli)), 'docs', 'vector-and-rig.md');
-  const vfmt = `Vector drawings are \`*.vector.json\` files in the \`cosprite/vector@1\` format described in
-AGENTS.md: \`nodes\` drawn bottom (first) to top (last); node types group, path (SVG \`d\`), rect,
-ellipse, star, boolean, switch and image; each with optional \`transform\`, \`fill\`, \`stroke\`, \`opacity\`.`;
-  const vloop = `## Check your work
-1. Write the file (JSON directly, or an SVG converted with \`node "${vcli}" from-svg in.svg out.vector.json\`).
-2. \`node "${vcli}" info <file>\` for structure and problems.
-3. \`node "${vcli}" render <file> .studio/tmp/check.png --width 800\` and look at the PNG with your
-   Read tool. Fix what reads badly before you finish.
-The editor shows every save live (Draw → Vector), so the user is watching. Prefer one clean write.`;
   const fmt = `Sprites are \`*.sprite.json\` files in the \`cosprite/sprite@1\` format described in
 AGENTS.md: indexed palette (index \`00\` is always transparent), layers × frames of cels, one row
 string per pixel row (\`width * 2\` hex chars), animation \`tags\` and per-frame \`duration\` in ms.`;
@@ -171,102 +162,6 @@ ${fmt}
 ${loop}
 `,
     },
-
-    'vector-art': {
-      description: 'Use when drawing vector art (characters, props, icons, backgrounds) as a cosprite .vector.json: layered shapes and bezier paths with fills, strokes and gradients, grouped so it can be rigged later.',
-      body: `# Vector art
-
-Draw editable vector art the user can keep working on in cosprite's Vector mode.
-
-${vfmt}
-
-## How to build a good drawing
-- **Plan the layers** like a cut-out puppet even if nobody asked for animation: one group per body
-  part (head, torso, upper arm, forearm, hand, thigh, shin, foot), named, drawn bottom to top.
-  Overlapping joints (a round shoulder under the sleeve, a knee under the shin) keep it riggable.
-- **Shapes before paths.** Use \`rect\`, \`ellipse\` and \`star\` for simple forms and paths for the rest.
-  Write curves with \`C\` commands; 4–12 anchors per shape is plenty. Smooth anchors keep their two
-  handles in a straight line.
-- **Paint.** Pick a small palette first (base, shadow, light per material, one dark line colour).
-  Use a stroke for outlines (\`width\` 3–8 at 1080 px) with round joins, or no stroke for a flat look.
-  Gradients are in the node's own coordinates: \`{ "type": "linear", "x1", "y1", "x2", "y2", "stops": [[0, "#hex"], [1, "#hex"]] }\`.
-- **Booleans.** For cut-outs and merged silhouettes use a \`boolean\` node (op union, subtract,
-  intersect, exclude) around the shapes: it stays editable. Even-odd \`fillRule\` makes holes in one path.
-- **Swaps.** Mouths, eyes and hands that change drawing go in a \`switch\` node whose children are named
-  for each state (\`rest\`, \`A\`, \`O\`, \`MBP\` …, or \`open\`/\`half\`/\`closed\`).
-- Keep ids short and meaningful (\`head\`, \`arm_l\`): the rig and the user both refer to them.
-
-${vloop}
-`,
-    },
-    'vector-trace': {
-      description: 'Use when the user attaches an image and wants it traced or redrawn as vectors: automatic colour tracing into layered paths, then clean-up into a tidy cosprite .vector.json.',
-      body: `# Trace an image into vectors
-
-${vfmt}
-
-## Steps
-1. **Look** at the image (the prompt lists its absolute path) and decide how many flat colours carry
-   it (usually 4–12) and whether the background should go.
-2. **Trace:** \`node "${vcli}" trace <image> <out.vector.json> --colors 8 [--drop-background]\`.
-   Raise \`--colors\` for more detail, raise \`--min-area\` to drop specks, lower \`--tolerance\` for
-   tighter curves, \`--corners 45\` keeps more sharp corners.
-3. **Render and compare** (\`render\` below) with the original side by side. Re-run with other settings
-   rather than hand-fixing hundreds of anchors.
-4. **Tidy up** for the user: name the layers by what they show (\`hair\`, \`skin\`, \`shirt\`), delete
-   leftover specks, and group parts that belong together. If it will be animated, redraw joints as
-   separate overlapping pieces (see the vector-art skill) instead of keeping one flat trace.
-5. Place it where the user is working: a new file, or (if they had a drawing open) add the traced
-   group to that document's \`nodes\`.
-
-${vloop}
-`,
-    },
-    'rig-animate': {
-      description: 'Use when rigging or animating a vector character: bones, IK, skinning, mouth and eye swaps, springy hair, parameters, and clips (walk, talk, wave, takes) in a chosen style such as limited TV animation, all through the cosprite rig CLI.',
-      body: `# Rig and animate a vector character
-
-The rig lives inside the \`.vector.json\` (\`rig\` and \`clips\`). Never hand-edit it: send ops to the
-rig CLI, which checks every op and applies the list atomically (nothing changes if one fails).
-
-\`\`\`sh
-node "${rcli}" info  <doc.vector.json>                 # bones, roles, IK, params, clips, warnings
-node "${rcli}" ops                                     # every op, motion, style and ease
-node "${rcli}" apply <doc.vector.json> ops.json        # or pipe JSON to "-"; --dry to test
-node "${rcli}" sheet <doc> .studio/tmp/walk.png --clip walk --every 2   # look at the frames
-node "${rcli}" analyze <doc> --clip walk               # timing, pops, foot slide, twinning, loop seam
-node "${rcli}" render <doc> exports/walk.mp4 --clip walk   # .mp4, .gif, a PNG, or a folder of PNGs
-\`\`\`
-Full reference: \`${docs}\`. A complete worked example (art, rig, face, springs, seven clips):
-\`${path.join(path.dirname(path.dirname(cli)), 'samples', 'rig-demo', 'build-pim.mjs')}\`.
-
-## Order of work
-1. **Art first.** One group or path per part, drawn in the rest pose (arms down or in an A pose).
-2. **Skeleton.** For a person or animal standing up, \`autoRig\` from landmarks (document coordinates):
-   \`{ "op": "autoRig", "facing": "front"|"side", "landmarks": { "ground": 980, "hips": [x,y], "chest": [x,y], "neck": [x,y], "headTop": [x,y],
-   "shoulder_l": [x,y], "elbow_l": [x,y], "wrist_l": [x,y], "hand_l": [x,y], "hip_l": [x,y], "knee_l": [x,y], "ankle_l": [x,y], "toe_l": [x,y], … the same with _r } }\`
-   (_l is the character's left, on the right of the picture when it faces you).
-   It makes the bones, IK legs with foot controls, and roles. Otherwise \`addBone\` with \`head\`/\`tail\` points.
-3. **Attach art.** \`bind\` rigid parts (\`{ "op": "bind", "node": "head", "bone": "head" }\`) and \`skin\`
-   bending paths with automatic weights (\`{ "op": "skin", "node": "shirt", "bones": ["spine", "hips"] }\`).
-   Only skin a path to the bones it should follow.
-4. **Face.** Mouth and eye \`switch\` nodes, then \`setRoles\` with
-   \`face: { blink: { target: "switch:eyes.active", open: "open", half: "half", closed: "closed" }, mouth: { target: "switch:mouth.active", visemes: { rest: "rest", A: "A", O: "O", MBP: "MBP", … } }, brows: "param:brows" }\`.
-   \`addParam\` for sliders that drive several channels (head turn, look direction).
-5. **Secondary motion.** \`addSpring\` on chains of hair, ears, tails, cloth (stiffness 100–160, damping 6–9).
-6. **Animate** with library motions, then style them:
-   \`{ "op": "motion", "clip": "talk", "type": "talk", "text": "Hello there!", "style": "limited-tv" }\`,
-   \`{ "op": "motion", "clip": "talk", "type": "blink", "mode": "add" }\`. Motions: idle, breathe, blink,
-   talk, walk, wave, nod, headTurn, shrug, jump, take, point. Styles: limited-tv (held poses on twos,
-   the face does the acting), full, snappy, rubber-hose, anime-limited.
-   Hand keys go through \`setKeys\` on channels such as \`bone:head.rotation\`, \`param:head_turn\`,
-   \`switch:mouth.active\`, \`shape:mouth.smile\` with eases (slowIn, slowOut, snap, overshoot …).
-7. **Check like an animator.** Look at a sheet and run \`analyze\`; fix every warning (pops, foot
-   slide, twins, loop seams, IK overstretch) before you render the final video.
-
-The editor shows the rig live: the user can pick a clip in the rig bar and scrub it while you work.
-`,
-    },
   };
 }
 
@@ -293,5 +188,70 @@ export async function seedSkills(root, appDir) {
     if (fs.existsSync(file)) { await refreshSkill(file, cli); continue; }
     await fsp.mkdir(path.dirname(file), { recursive: true });
     await fsp.writeFile(file, `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`);
+  }
+  await seedBundledSkills(dir, appDir);
+}
+
+// ---------------------------------------------------------------------------------------
+// Bundled skill folders (skills/<name>/SKILL.md plus references), shipped with the app.
+//
+// They are copied into every project with {{VECTOR}}, {{RIG}} and {{APP}} filled in. A manifest
+// (.cosprite-skill.json) records the hash of each file as shipped, so a later app version updates
+// the files the user has not edited and leaves their own edits alone.
+
+export const BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+const MANIFEST = '.cosprite-skill.json';
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+/** Text the vector and rig skills shipped with before they became folders (2026-12, branch vector-rig). */
+const LEGACY_MARKERS = {
+  'vector-art': "Draw editable vector art the user can keep working on in cosprite's Vector mode.",
+  'vector-trace': '# Trace an image into vectors\n\nVector drawings are `*.vector.json` files',
+  'rig-animate': 'The rig lives inside the `.vector.json` (`rig` and `clips`). Never hand-edit it: send ops to the\nrig CLI',
+};
+
+export function renderSkillText(text, appDir) {
+  return text
+    .replace(/\{\{VECTOR\}\}/g, `node "${path.join(appDir, 'bin', 'vector.mjs')}"`)
+    .replace(/\{\{RIG\}\}/g, `node "${path.join(appDir, 'bin', 'rig.mjs')}"`)
+    .replace(/\{\{APP\}\}/g, appDir);
+}
+
+async function filesUnder(dir, base = dir) {
+  const out = [];
+  for (const e of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...await filesUnder(p, base));
+    else if (e.isFile() && !e.name.startsWith('.')) out.push(path.relative(base, p));
+  }
+  return out.sort();
+}
+
+export async function seedBundledSkills(dir, appDir, from = BUNDLED_DIR) {
+  for (const e of await fsp.readdir(from, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isDirectory() || !fs.existsSync(path.join(from, e.name, 'SKILL.md'))) continue;
+    const name = e.name, src = path.join(from, name), dst = path.join(dir, name);
+    const mfile = path.join(dst, MANIFEST);
+    let manifest = null;
+    try { manifest = JSON.parse(await fsp.readFile(mfile, 'utf8')); } catch {}
+    const shipped = manifest?.files || {};
+    const next = {};
+    for (const rel of await filesUnder(src)) {
+      const text = renderSkillText(await fsp.readFile(path.join(src, rel), 'utf8'), appDir);
+      const file = path.join(dst, rel);
+      let cur = null;
+      try { cur = await fsp.readFile(file, 'utf8'); } catch {}
+      const legacy = !manifest && rel === 'SKILL.md' && cur != null && LEGACY_MARKERS[name] && cur.includes(LEGACY_MARKERS[name]);
+      if (cur == null || cur === text || legacy || (shipped[rel] && sha(cur) === shipped[rel])) {
+        if (legacy) await fsp.writeFile(file + '.bak', cur);
+        if (cur !== text) { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file, text); }
+        next[rel] = sha(text);
+      } else {
+        // edited by the user: keep it, but still fix CLI paths if the app folder moved
+        if (rel.endsWith('.md')) await refreshSkill(file, path.join(appDir, 'bin', 'sprite.mjs'));
+        if (shipped[rel]) next[rel] = shipped[rel];
+      }
+    }
+    await fsp.writeFile(mfile, JSON.stringify({ source: 'cosprite', files: next }, null, 2) + '\n');
   }
 }

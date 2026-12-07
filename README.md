@@ -111,8 +111,10 @@ animation, 4 frames"*. Then:
 - **Reference assets:** click an asset to point Claude at it (⇧/⌘-click adds more). The open sprite or
   selected scene object is offered automatically, and sprites are rendered to PNG so Claude can see them.
 - **Attach images:** paste, drop or pick reference images; Claude looks at them.
-- **Skills:** type `/` or use *Skills*. cosprite ships four: `pixel-sprite`, `animation-cycle`,
-  `tileset`, `sprite-from-reference`. They live in your project's `.claude/skills/` so you can edit them.
+- **Skills:** type `/` or use *Skills*. cosprite ships four pixel skills (`pixel-sprite`, `animation-cycle`,
+  `tileset`, `sprite-from-reference`) and six vector and rig skills from `skills/` (`vector-handbook`,
+  `vector-art`, `vector-trace`, `vector-edit`, `rig-build`, `rig-animate`). They live in your project's
+  `.claude/skills/` so you can edit them; new versions of the app update the files you haven't edited.
 - **Model, thinking effort, permission mode:** pickers under the message box, listed live from the CLI.
 - **History:** every Claude Code session for the project folder, including ones from your terminal.
   Open one to continue it.
@@ -157,6 +159,7 @@ B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V
 
 ```
 src/            React app (editor, agent panel, previews, tour)
+skills/         vector and rig skill folders seeded into every project
 server/         Express + WebSocket server: files, projects, agents, skills, connectors, history, security
 shared/         The sprite format, the vector format (shared/vector) and the rig library (shared/rig)
 bin/            CLIs for agents and humans: sprite.mjs, vector.mjs, rig.mjs

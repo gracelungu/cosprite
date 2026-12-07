@@ -220,8 +220,10 @@ node "${path.join(appDir, 'bin', 'vector.mjs')}" from-svg <in.svg> <out.vector.j
 node "${path.join(appDir, 'bin', 'vector.mjs')}" trace <image> <out.vector.json> [--colors 8] [--drop-background]
 node "${path.join(appDir, 'bin', 'rig.mjs')}" ops | info | apply | render | sheet | analyze   # 2D rigging and animation
 \`\`\`
-Skills \`vector-art\`, \`vector-trace\` and \`rig-animate\` explain the craft. Render to \`.studio/tmp/\` and
-look at the PNG before you finish.
+Skills explain the craft: \`vector-handbook\` (how the system works, the full format and op reference, worked
+examples), \`vector-art\` (draw), \`vector-trace\` (trace a picture), \`vector-edit\` (change an open drawing),
+\`rig-build\` (bones and controls) and \`rig-animate\` (clips and timing). Render to \`.studio/tmp/\` and look at
+the PNG before you finish.
 
 ## Editor context
 The user's messages may start with a line like \`[Studio context: open=…, frame=…, layer=…]\`. That
