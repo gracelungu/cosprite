@@ -274,7 +274,7 @@ export class ChatRun {
       args = ['exec', '--json', '--skip-git-repo-check'];
       if (this.permissionMode === 'bypassPermissions') args.push('--dangerously-bypass-approvals-and-sandbox');
       else if (this.permissionMode === 'plan') args.push('--sandbox', 'read-only');
-      else args.push('--full-auto');
+      else args.push('--sandbox', 'workspace-write'); // codex dropped --full-auto; exec never stops for approvals
       if (this.model && this.model !== 'default') args.push('--model', this.model);
       if (this.effort) args.push('-c', `model_reasoning_effort="${this.effort}"`);
       for (const img of this.images || []) args.push('-i', img);
@@ -504,7 +504,7 @@ export async function spawnPty({ provider, cwd, cols, rows, model, effort, permi
     if (model) cmd += ' --model ' + q(model);
     if (effort) cmd += ' -c ' + q(`model_reasoning_effort="${effort}"`);
     if (permissionMode === 'bypassPermissions') cmd += ' --dangerously-bypass-approvals-and-sandbox';
-    else if (permissionMode === 'acceptEdits') cmd += ' --full-auto';
+    else if (permissionMode === 'acceptEdits') cmd += ' --sandbox workspace-write --ask-for-approval on-request'; // what --full-auto used to mean
   } else if (provider === 'gemini') {
     cmd = 'gemini';
     if (model) cmd += ' -m ' + q(model);
