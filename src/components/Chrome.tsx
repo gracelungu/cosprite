@@ -8,6 +8,8 @@ import ColorPopover, { css } from './ColorPopover';
 import * as A from '../actions';
 import { api } from '../lib/api';
 import type { Tool } from '../store';
+import { useV, vget, saveVector, flushVectorSave, openVector, vundo, vredo } from '../vector/vstore';
+import { exportVectorDialog } from '../vector/VectorPanels';
 
 /** Square icon button used across the docked chrome. */
 export function TB({ icon, on, onClick, disabled, title, label, accent }: { icon: React.ReactNode; on?: boolean; onClick?: (e: React.MouseEvent) => void; disabled?: boolean; title?: string; label?: string; accent?: boolean }) {
@@ -21,26 +23,30 @@ export function TB({ icon, on, onClick, disabled, title, label, accent }: { icon
 export function TopBar() {
   const view = useStore((s) => s.view);
   const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath);
-  const saveState = useStore((s) => (s.view === 'sprite' ? s.saveState : s.sceneSaveState));
+  const vpath = useV((s) => s.path), vsave = useV((s) => s.saveState), vpast = useV((s) => s.past.length), vfuture = useV((s) => s.future.length), vdoc = useV((s) => s.doc);
+  const saveState0 = useStore((s) => (s.view === 'sprite' ? s.saveState : s.sceneSaveState));
+  const saveState = view === 'vector' ? vsave : saveState0;
   const agentOpen = useStore((s) => s.agentOpen), rightOpen = useStore((s) => s.rightOpen);
-  const past = useStore((s) => (s.view === 'sprite' ? s.past.length : s.scenePast.length));
-  const future = useStore((s) => (s.view === 'sprite' ? s.future.length : s.sceneFuture.length));
-  const path = view === 'sprite' ? spritePath : scenePath;
-  const title = path ? path.split('/').pop()!.replace(/\.(sprite|scene)\.json$/, '') : 'cosprite';
+  const past0 = useStore((s) => (s.view === 'sprite' ? s.past.length : s.scenePast.length));
+  const future0 = useStore((s) => (s.view === 'sprite' ? s.future.length : s.sceneFuture.length));
+  const past = view === 'vector' ? vpast : past0, future = view === 'vector' ? vfuture : future0;
+  const path = view === 'sprite' ? spritePath : view === 'vector' ? vpath : scenePath;
+  const title = path ? path.split('/').pop()!.replace(/\.(sprite|scene|vector)\.json$/, '') : 'cosprite';
   const stateColor = saveState === 'saved' ? 'var(--green)' : saveState === 'error' ? 'var(--red)' : 'var(--orange)';
 
   const docMenu = (e: React.MouseEvent) => {
     if (!path) return;
     openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), [
       { label: 'Rename…', onClick: async () => {
-        const ext = view === 'sprite' ? '.sprite.json' : '.scene.json';
+        const ext = view === 'sprite' ? '.sprite.json' : view === 'vector' ? '.vector.json' : '.scene.json';
         const n = await prompt('Rename', title); if (!n || n === title) return;
         const to = path.split('/').slice(0, -1).concat(n + ext).join('/');
-        await (view === 'sprite' ? save() : saveScene());
-        try { await api.rename(path, to); await refreshTree(); view === 'sprite' ? await openSprite(to) : await openScene(to); } catch (err) { toast((err as Error).message); }
+        await (view === 'sprite' ? save() : view === 'vector' ? saveVector() : saveScene());
+        try { await api.rename(path, to); await refreshTree(); view === 'sprite' ? await openSprite(to) : view === 'vector' ? await openVector(to) : await openScene(to); } catch (err) { toast((err as Error).message); }
       } },
-      { label: 'Duplicate', onClick: async () => { const r = await api.duplicate(path); await refreshTree(); view === 'sprite' ? openSprite(r.path) : openScene(r.path); } },
+      { label: 'Duplicate', onClick: async () => { if (view === 'vector') await flushVectorSave(); const r = await api.duplicate(path); await refreshTree(); view === 'sprite' ? openSprite(r.path) : view === 'vector' ? openVector(r.path) : openScene(r.path); } },
       ...(view === 'sprite' ? [{ label: 'Export…', sc: '⇧⌘E', onClick: exportDialog }, { sep: true }, { label: 'Resize canvas…', onClick: resizeDialog }, { label: 'Trim to content', onClick: A.trimToContent }] : []),
+      ...(view === 'vector' ? [{ label: 'Export…', sc: '⇧⌘E', onClick: exportVectorDialog }] : []),
       { sep: true },
       { label: 'Copy path for agent', onClick: () => { navigator.clipboard?.writeText(path); toast('Copied ' + path); } },
       { label: 'Keyboard shortcuts', sc: '?', onClick: shortcutsDialog },
@@ -50,7 +56,8 @@ export function TopBar() {
   };
 
   const doc = useStore((s) => s.doc), scene = useStore((s) => s.scene);
-  const sub = view === 'sprite' && doc ? `Sprite · ${doc.width}×${doc.height} · ${doc.frames.length} frame${doc.frames.length > 1 ? 's' : ''}`
+  const sub = view === 'vector' && vdoc ? `Vector · ${vdoc.width}×${vdoc.height}${vdoc.rig ? ` · rig ${vdoc.rig.bones.length} bones · ${(vdoc.clips || []).length} clips` : ''}`
+    : view === 'sprite' && doc ? `Sprite · ${doc.width}×${doc.height} · ${doc.frames.length} frame${doc.frames.length > 1 ? 's' : ''}`
     : view === 'scene' && scene ? `Scene · ${scene.viewport.width}×${scene.viewport.height} · ${scene.objects.length} objects` : 'No file open';
   const bottomOpen = useStore((s) => s.bottomOpen);
   const ask = () => { set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 60); };
@@ -68,15 +75,21 @@ export function TopBar() {
         <I.chevronDown size={12} />
       </button>
       <div className="tb-group">
-        <button className="icon-btn" onClick={undo} disabled={!past} title="Undo (⌘Z)"><I.undo size={16} /></button>
-        <button className="icon-btn" onClick={redo} disabled={!future} title="Redo (⇧⌘Z)"><I.redo size={16} /></button>
+        <button className="icon-btn" onClick={() => (view === 'vector' ? vundo() : undo())} disabled={!past} title="Undo (⌘Z)"><I.undo size={16} /></button>
+        <button className="icon-btn" onClick={() => (view === 'vector' ? vredo() : redo())} disabled={!future} title="Redo (⇧⌘Z)"><I.redo size={16} /></button>
       </div>
 
       <div className="tb-center">
         <div className="segmented">
-          <button className={view === 'sprite' ? 'on' : ''} onClick={() => setView('sprite')} title="Draw (sprite editor)"><I.pencil size={13} />Draw</button>
+          <button className={view === 'sprite' || view === 'vector' ? 'on' : ''} onClick={() => setView(drawMode())} title="Draw (pixel or vector)"><I.pencil size={13} />Draw</button>
           <button className={view === 'scene' ? 'on' : ''} onClick={() => { if (!get().scene) return void newAssetDialog('scenes', 'scene'); setView('scene'); }} title="Compose (scene)"><I.scene size={13} />Compose</button>
         </div>
+        {(view === 'sprite' || view === 'vector') && (
+          <div className="segmented mode-switch" title="Pixel art or vector drawing">
+            <button className={view === 'sprite' ? 'on' : ''} onClick={() => { setDrawMode('sprite'); setView('sprite'); }}><I.grid size={13} />Pixel</button>
+            <button className={view === 'vector' ? 'on' : ''} onClick={() => { setDrawMode('vector'); if (!vget().doc) return void newAssetDialog('', 'vector'); setView('vector'); }}><I.brush size={13} />Vector</button>
+          </div>
+        )}
       </div>
 
       <div className="panel-toggles" role="group" aria-label="Panels">
@@ -84,12 +97,16 @@ export function TopBar() {
         <button className={'icon-btn ' + (bottomOpen ? 'on' : '')} onClick={() => (bottomOpen ? set({ bottomOpen: false, assetsFull: false }) : toggleBottom(get().bottomTab, true))} title="Timeline & assets (⌘B)"><I.timeline size={16} /></button>
         <button className={'icon-btn ' + (rightOpen ? 'on' : '')} onClick={() => set({ rightOpen: !rightOpen })} title="Layers & properties (⌘2)"><I.sidebarRight size={16} /></button>
       </div>
-      <button className="btn" onClick={() => newAssetDialog('', view === 'scene' ? 'scene' : 'sprite')} title="New sprite or scene"><I.plus size={14} />New</button>
-      <button className="btn" onClick={() => (view === 'sprite' ? exportDialog() : toast('Open a sprite to export it'))} title="Export (⇧⌘E)"><I.export size={14} />Export</button>
+      <button className="btn" onClick={() => newAssetDialog('', view === 'scene' ? 'scene' : view === 'vector' ? 'vector' : 'sprite')} title="New sprite, drawing or scene"><I.plus size={14} />New</button>
+      <button className="btn" onClick={() => (view === 'sprite' ? exportDialog() : view === 'vector' ? exportVectorDialog() : toast('Open a sprite to export it'))} title="Export (⇧⌘E)"><I.export size={14} />Export</button>
       <button className="btn primary" onClick={ask} title="Ask the agent (⌘K)"><I.sparkle size={14} />Ask Claude</button>
     </div>
   );
 }
+
+/** Which drawing mode the Draw tab returns to. */
+function drawMode(): 'sprite' | 'vector' { try { return localStorage.getItem('drawMode') === 'vector' && vget().doc ? 'vector' : 'sprite'; } catch { return 'sprite'; } }
+function setDrawMode(m: 'sprite' | 'vector') { try { localStorage.setItem('drawMode', m); } catch {} }
 
 function ProjectChip() {
   const info = useStore((s) => s.info);

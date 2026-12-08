@@ -73,7 +73,7 @@ describe('workspace API', () => {
     expect(fs.readdirSync(path.join(root, '.studio', 'trash')).some((n) => n.endsWith('characters copy'))).toBe(true);
   });
   it('lists the seeded sprite skills', async () => {
-    expect((await (await api('/api/skills')).json()).map((s) => s.name)).toEqual(['animation-cycle', 'pixel-sprite', 'sprite-from-reference', 'tileset']);
+    expect((await (await api('/api/skills')).json()).map((s) => s.name)).toEqual(['animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
   });
 });
 

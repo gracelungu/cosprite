@@ -1,9 +1,12 @@
 // Skills: SKILL.md folders from ~/.claude/skills and <workspace>/.claude/skills, plus the
-// built-in sprite skills this app seeds into the workspace on startup.
+// built-in sprite skills and the bundled skill folders (skills/) this app seeds into the workspace
+// on startup.
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 export function parseFrontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
@@ -171,6 +174,7 @@ export async function refreshSkill(file, cli) {
   const text = await fsp.readFile(file, 'utf8');
   const next = text
     .replace(/node "([^"]*\/bin\/sprite\.mjs)"/g, (m, p) => (p === cli || fs.existsSync(p) ? m : `node "${cli}"`))
+    .replace(/node "([^"]*\/bin\/(vector|rig)\.mjs)"/g, (m, p, name) => { const want = path.join(path.dirname(cli), name + '.mjs'); return p === want || fs.existsSync(p) ? m : `node "${want}"`; })
     .replace(/sprite-studio\/(sprite|scene)@1/g, 'cosprite/$1@1')
     .replace(/Sprite Studio/g, 'cosprite');
   if (next !== text) await fsp.writeFile(file, next);
@@ -184,5 +188,74 @@ export async function seedSkills(root, appDir) {
     if (fs.existsSync(file)) { await refreshSkill(file, cli); continue; }
     await fsp.mkdir(path.dirname(file), { recursive: true });
     await fsp.writeFile(file, `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`);
+  }
+  await seedBundledSkills(dir, appDir);
+  // Codex-only skills go where Codex finds project skills natively (<project>/.agents/skills).
+  await seedBundledSkills(path.join(root, '.agents', 'skills'), appDir, CODEX_BUNDLED_DIR);
+}
+
+// ---------------------------------------------------------------------------------------
+// Bundled skill folders (skills/<name>/SKILL.md plus references), shipped with the app.
+//
+// They are copied into every project with {{VECTOR}}, {{RIG}} and {{APP}} filled in. A manifest
+// (.cosprite-skill.json) records the hash of each file as shipped, so a later app version updates
+// the files the user has not edited and leaves their own edits alone.
+
+export const BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+/** Skills only Codex can use (it has a built-in image_gen tool), seeded into <project>/.agents/skills. */
+export const CODEX_BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills-codex');
+const MANIFEST = '.cosprite-skill.json';
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+
+/** Text the vector and rig skills shipped with before they became folders (2026-12, branch vector-rig). */
+const LEGACY_MARKERS = {
+  'vector-art': "Draw editable vector art the user can keep working on in cosprite's Vector mode.",
+  'vector-trace': '# Trace an image into vectors\n\nVector drawings are `*.vector.json` files',
+  'rig-animate': 'The rig lives inside the `.vector.json` (`rig` and `clips`). Never hand-edit it: send ops to the\nrig CLI',
+};
+
+export function renderSkillText(text, appDir) {
+  return text
+    .replace(/\{\{VECTOR\}\}/g, `node "${path.join(appDir, 'bin', 'vector.mjs')}"`)
+    .replace(/\{\{RIG\}\}/g, `node "${path.join(appDir, 'bin', 'rig.mjs')}"`)
+    .replace(/\{\{APP\}\}/g, appDir);
+}
+
+async function filesUnder(dir, base = dir) {
+  const out = [];
+  for (const e of await fsp.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...await filesUnder(p, base));
+    else if (e.isFile() && !e.name.startsWith('.')) out.push(path.relative(base, p));
+  }
+  return out.sort();
+}
+
+export async function seedBundledSkills(dir, appDir, from = BUNDLED_DIR) {
+  for (const e of await fsp.readdir(from, { withFileTypes: true }).catch(() => [])) {
+    if (!e.isDirectory() || !fs.existsSync(path.join(from, e.name, 'SKILL.md'))) continue;
+    const name = e.name, src = path.join(from, name), dst = path.join(dir, name);
+    const mfile = path.join(dst, MANIFEST);
+    let manifest = null;
+    try { manifest = JSON.parse(await fsp.readFile(mfile, 'utf8')); } catch {}
+    const shipped = manifest?.files || {};
+    const next = {};
+    for (const rel of await filesUnder(src)) {
+      const text = renderSkillText(await fsp.readFile(path.join(src, rel), 'utf8'), appDir);
+      const file = path.join(dst, rel);
+      let cur = null;
+      try { cur = await fsp.readFile(file, 'utf8'); } catch {}
+      const legacy = !manifest && rel === 'SKILL.md' && cur != null && LEGACY_MARKERS[name] && cur.includes(LEGACY_MARKERS[name]);
+      if (cur == null || cur === text || legacy || (shipped[rel] && sha(cur) === shipped[rel])) {
+        if (legacy) await fsp.writeFile(file + '.bak', cur);
+        if (cur !== text) { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file, text); }
+        next[rel] = sha(text);
+      } else {
+        // edited by the user: keep it, but still fix CLI paths if the app folder moved
+        if (rel.endsWith('.md')) await refreshSkill(file, path.join(appDir, 'bin', 'sprite.mjs'));
+        if (shipped[rel]) next[rel] = shipped[rel];
+      }
+    }
+    await fsp.writeFile(mfile, JSON.stringify({ source: 'cosprite', files: next }, null, 2) + '\n');
   }
 }

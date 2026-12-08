@@ -5,6 +5,7 @@
 //   2. Terminal: the real interactive CLI inside a pseudo-terminal, piped to xterm.js.
 import { spawn, execFile } from 'node:child_process';
 import os from 'node:os';
+import path from 'node:path';
 
 const SHELL = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/bash');
 
@@ -41,6 +42,9 @@ export async function loginEnv() {
   }
   const env = { ...process.env, FORCE_COLOR: '1' };
   if (loginPath) env.PATH = loginPath;
+  // the skills run `node bin/*.mjs`: make sure the node running cosprite is on the agent's PATH
+  const nodeDir = path.dirname(process.execPath);
+  if (!(env.PATH || '').split(path.delimiter).includes(nodeDir)) env.PATH = (env.PATH ? env.PATH + path.delimiter : '') + nodeDir;
   delete env.CLAUDECODE; // allow launching Claude Code from inside a Claude Code session
   return env;
 }
@@ -128,6 +132,64 @@ async function openCodeCatalog(cwd) {
   return { models: [openCodeDefault, ...ids.map((id) => ({ id, name: id, description: '', efforts: [] }))], commands: [] };
 }
 
+/**
+ * Codex's app-server speaks JSON-RPC on stdio and answers `model/list` with the models the signed-in
+ * account can use (with their reasoning efforts). If that fails, read the CLI's own models cache.
+ */
+const codexDefault = { id: 'default', name: 'Default', description: 'The CLI default', efforts: [] };
+function codexModel(m) {
+  return {
+    id: m.model || m.id || m.slug, name: m.displayName || m.display_name || m.model || m.slug, description: m.description || '',
+    efforts: (m.supportedReasoningEfforts || m.supported_reasoning_levels || []).map((e) => e.reasoningEffort || e.effort).filter(Boolean),
+  };
+}
+function codexCatalog(cwd) {
+  return new Promise(async (resolve, reject) => {
+    const bin = await resolveBin('codex', 'CODEX_BIN');
+    if (!bin) return reject(new Error('codex is not on your PATH'));
+    const env = await loginEnv();
+    const child = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] });
+    const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('timed out asking codex for its models')); }, 25000);
+    const models = [];
+    let done = false;
+    const send = (o) => { try { child.stdin.write(JSON.stringify(o) + '\n'); } catch {} };
+    const finish = (err) => {
+      if (done) return; done = true; clearTimeout(timer);
+      try { child.stdin.end(); } catch {}
+      setTimeout(() => { try { child.kill('SIGTERM'); } catch {} }, 200);
+      if (err) return reject(err);
+      const def = models.find((m) => m.isDefault);
+      resolve({
+        models: [{ ...codexDefault, description: def ? `The CLI default (${def.displayName || def.model})` : codexDefault.description, efforts: def ? codexModel(def).efforts : [] },
+          ...models.filter((m) => !m.hidden).map(codexModel)],
+        commands: [],
+      });
+    };
+    let page = 0;
+    lines(child.stdout, (l) => {
+      let j; try { j = JSON.parse(l); } catch { return; }
+      if (j.id === 1) { send({ method: 'initialized' }); send({ id: 2, method: 'model/list', params: {} }); return; }
+      if (typeof j.id !== 'number' || j.id < 2) return;
+      if (j.error) return finish(new Error(j.error.message || 'model/list failed'));
+      models.push(...(j.result?.data || []));
+      const next = j.result?.nextCursor;
+      if (next && ++page < 20) send({ id: 2 + page, method: 'model/list', params: { cursor: next } });
+      else finish();
+    });
+    child.on('error', (e) => finish(e));
+    child.on('close', () => finish(new Error('codex exited before answering')));
+    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'cosprite', version: '1' } } });
+  });
+}
+async function codexCacheCatalog() {
+  const fs = await import('node:fs/promises');
+  const home = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+  const j = JSON.parse(await fs.readFile(path.join(home, 'models_cache.json'), 'utf8'));
+  const list = (j.models || []).filter((m) => (m.visibility || 'list') === 'list');
+  if (!list.length) throw new Error('codex models cache is empty');
+  return { models: [codexDefault, ...list.map(codexModel)], commands: [] };
+}
+
 export async function modelCatalog(provider, cwd, refresh = false) {
   const key = provider === 'opencode' ? `opencode:${cwd}` : provider;
   if (!refresh && catalogCache.has(key)) return catalogCache.get(key);
@@ -138,6 +200,12 @@ export async function modelCatalog(provider, cwd, refresh = false) {
   } else if (provider === 'opencode') {
     try { out = { provider, source: 'cli', ...(await openCodeCatalog(cwd)) }; }
     catch (e) { out = { provider, source: 'fallback', models: FALLBACK.opencode, commands: [], error: String(e.message || e) }; }
+  } else if (provider === 'codex') {
+    try { out = { provider, source: 'cli', ...(await codexCatalog(cwd)) }; }
+    catch (e) {
+      try { out = { provider, source: 'cli', ...(await codexCacheCatalog()), error: String(e.message || e) }; }
+      catch { out = { provider, source: 'fallback', models: FALLBACK.codex, commands: [], error: String(e.message || e) }; }
+    }
   } else {
     out = { provider, source: 'fallback', models: FALLBACK[provider] || [], commands: [] };
   }
@@ -206,7 +274,7 @@ export class ChatRun {
       args = ['exec', '--json', '--skip-git-repo-check'];
       if (this.permissionMode === 'bypassPermissions') args.push('--dangerously-bypass-approvals-and-sandbox');
       else if (this.permissionMode === 'plan') args.push('--sandbox', 'read-only');
-      else args.push('--full-auto');
+      else args.push('--sandbox', 'workspace-write'); // codex dropped --full-auto; exec never stops for approvals
       if (this.model && this.model !== 'default') args.push('--model', this.model);
       if (this.effort) args.push('-c', `model_reasoning_effort="${this.effort}"`);
       for (const img of this.images || []) args.push('-i', img);
@@ -436,7 +504,7 @@ export async function spawnPty({ provider, cwd, cols, rows, model, effort, permi
     if (model) cmd += ' --model ' + q(model);
     if (effort) cmd += ' -c ' + q(`model_reasoning_effort="${effort}"`);
     if (permissionMode === 'bypassPermissions') cmd += ' --dangerously-bypass-approvals-and-sandbox';
-    else if (permissionMode === 'acceptEdits') cmd += ' --full-auto';
+    else if (permissionMode === 'acceptEdits') cmd += ' --sandbox workspace-write --ask-for-approval on-request'; // what --full-auto used to mean
   } else if (provider === 'gemini') {
     cmd = 'gemini';
     if (model) cmd += ' -m ' + q(model);

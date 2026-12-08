@@ -28,6 +28,7 @@ export function kindOf(name) {
   const n = name.toLowerCase();
   if (n.endsWith('.sprite.json')) return 'sprite';
   if (n.endsWith('.scene.json')) return 'scene';
+  if (n.endsWith('.vector.json')) return 'vector';
   const ext = n.split('.').pop();
   for (const [kind, exts] of Object.entries(KINDS)) if (exts.includes(ext)) return kind;
   return 'file';
@@ -135,6 +136,7 @@ editor (the user sees your change immediately and can undo it), so prefer small,
 ## Files
 - \`*.sprite.json\` — a sprite: layers × frames of pixels, plus palette, animation tags and pivot.
 - \`*.scene.json\` — a composition: sprites placed inside a game viewport (e.g. SNES 256×224).
+- \`*.vector.json\` — a vector drawing (shapes, paths, gradients), optionally rigged and animated.
 - \`*.png\` — plain images (references, exports). \`exports/\` holds exported sheets and GIFs.
 
 ## Sprite format (\`cosprite/sprite@1\`)
@@ -186,6 +188,42 @@ node "${cli}" new <out.sprite.json> <width> <height> [--frames N]
 A good loop for drawing: write pixels (JSON directly, or draw a PNG with Python/PIL and convert with
 \`from-png\`), then \`render ... --scale 8\` and look at the PNG to check your work before finishing.
 Render previews to \`.studio/tmp/\` so they don't clutter the user's asset browser.
+
+## Vector drawings (\`cosprite/vector@1\`)
+The editor's Draw tab has a Pixel / Vector switch. Vector drawings are \`*.vector.json\`:
+\`\`\`jsonc
+{
+  "format": "cosprite/vector@1", "width": 1080, "height": 1080, "background": "#ffffff", "fps": 24,
+  "nodes": [                                   // bottom (first) to top (last)
+    { "id": "body", "type": "group", "name": "Body", "transform": { "x": 0, "y": 0, "rotation": 0, "scaleX": 1, "scaleY": 1 },
+      "children": [
+        { "id": "torso", "type": "path", "d": "M500 400C560 390 600 420 600 500L590 700L490 700Z",
+          "fill": { "type": "linear", "x1": 500, "y1": 400, "x2": 600, "y2": 700, "stops": [[0, "#4f7cf7"], [1, "#2e4fb0"]] },
+          "stroke": { "paint": "#1d1d2b", "width": 5, "join": "round" } },
+        { "id": "eye", "type": "ellipse", "cx": 520, "cy": 300, "rx": 14, "ry": 18, "fill": "#1d1d2b" }
+      ] },
+    { "id": "cut", "type": "boolean", "op": "subtract", "children": [ /* first shape minus the rest, stays editable */ ] },
+    { "id": "mouth", "type": "switch", "active": "rest", "children": [ /* one child per mouth shape, named rest, A, O … */ ] }
+  ],
+  "rig": { /* bones, ik, constraints, springs, params, roles: write it with the rig CLI, not by hand */ },
+  "clips": [ /* animation clips: made by the rig CLI */ ]
+}
+\`\`\`
+Types: group, path (\`d\` = SVG path data), rect (x y w h rx), ellipse (cx cy rx ry), star (cx cy r1 r2
+points), boolean (union | subtract | intersect | exclude), switch (shows the child named \`active\`), image.
+A paint is \`"#hex"\`, \`{ "type": "solid", "color" }\`, or a linear/radial gradient in the node's own coordinates.
+
+\`\`\`sh
+node "${path.join(appDir, 'bin', 'vector.mjs')}" info|validate <file.vector.json>
+node "${path.join(appDir, 'bin', 'vector.mjs')}" render <file.vector.json> [out.png] [--width W]
+node "${path.join(appDir, 'bin', 'vector.mjs')}" from-svg <in.svg> <out.vector.json>      # and to-svg
+node "${path.join(appDir, 'bin', 'vector.mjs')}" trace <image> <out.vector.json> [--colors 8] [--drop-background]
+node "${path.join(appDir, 'bin', 'rig.mjs')}" ops | info | apply | render | sheet | analyze   # 2D rigging and animation
+\`\`\`
+Skills explain the craft: \`vector-handbook\` (how the system works, the full format and op reference, worked
+examples), \`vector-art\` (draw), \`vector-trace\` (trace a picture), \`vector-edit\` (change an open drawing),
+\`rig-build\` (bones and controls) and \`rig-animate\` (clips and timing). Render to \`.studio/tmp/\` and look at
+the PNG before you finish.
 
 ## Editor context
 The user's messages may start with a line like \`[Studio context: open=…, frame=…, layer=…]\`. That

@@ -69,6 +69,6 @@ export default function BottomPanel() {
 
 function countAssets(nodes: any[]): number {
   let n = 0;
-  for (const x of nodes) { if (x.type === 'file' && (x.kind === 'sprite' || x.kind === 'scene' || x.kind === 'image')) n++; if (x.children) n += countAssets(x.children); }
+  for (const x of nodes) { if (x.type === 'file' && (x.kind === 'sprite' || x.kind === 'scene' || x.kind === 'vector' || x.kind === 'image')) n++; if (x.children) n += countAssets(x.children); }
   return n;
 }

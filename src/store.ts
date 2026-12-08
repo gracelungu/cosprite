@@ -4,9 +4,10 @@ import { parseSprite, stringifySprite, fromHex, createSprite, createScene } from
 import type { SpriteDoc, Rect } from './lib/ops';
 import { withCel } from './lib/ops';
 import { sampleFilm, FILM_DISMISSED_KEY } from './lib/firstOpen';
+import { openVector, onVectorFs, vundo, vredo, vget, setVectorToast } from './vector/vstore';
 
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'line' | 'rect' | 'ellipse' | 'picker' | 'select' | 'move' | 'hand';
-export type View = 'sprite' | 'scene';
+export type View = 'sprite' | 'scene' | 'vector';
 
 export interface SceneObject {
   id: string; name: string; sprite: string; x: number; y: number; scale: number; flipX: boolean; flipY: boolean;
@@ -93,6 +94,7 @@ export function toggleBottom(tab: 'timeline' | 'assets', force?: boolean) {
 }
 
 export function toast(text: string) { set({ toast: { text, id: Date.now() } }); }
+setVectorToast(toast);
 
 // ---------------------------------------------------------------------------------------
 // Workspace
@@ -122,8 +124,11 @@ export async function boot(): Promise<{ film: string | null } | undefined> {
   if (sp) await openSprite(sp);
   if (sc) await openScene(sc, false);
   // A fresh launch opens the ninja sprite; otherwise restore the last view.
+  const lastVector = safeLocal('lastVector');
+  if (lastVector && all.some((n) => n.path === lastVector)) { try { await openVector(lastVector); } catch {} }
   if (v === 'scene' && get().scene) setView('scene');
-  else if (v) saveLocal('view', v);
+  else if (v === 'vector' && vget().doc) setView('vector');
+  else if (v) saveLocal('view', v === 'vector' ? 'sprite' : v);
   return { film };
 }
 
@@ -136,6 +141,7 @@ export function flatten(nodes: TreeNode[], out: TreeNode[] = []) {
 }
 
 export async function openPath(path: string) {
+  if (path.endsWith('.vector.json')) { await openVector(path); setView('vector'); return; }
   if (path.endsWith('.sprite.json')) return openSprite(path);
   if (path.endsWith('.scene.json')) return openScene(path);
 }
@@ -180,6 +186,10 @@ export async function onFsEvent(ev: { event: string; path: string }) {
   if (['add', 'unlink', 'addDir', 'unlinkDir'].includes(ev.event)) refreshTree();
   else if (ev.event === 'change') refreshTree();
   if (ev.event === 'unlink' || ev.event === 'unlinkDir') return;
+  if (ev.path.endsWith('.vector.json')) {
+    if (await onVectorFs(ev.path)) { set((st) => ({ agentTouched: { ...st.agentTouched, [ev.path]: Date.now() } })); toast('Drawing updated on disk. ⌘Z to undo the change.'); }
+    return;
+  }
   if (ev.path.endsWith('.sprite.json')) {
     let text: string;
     try { text = await api.read(ev.path); } catch { return; }
@@ -258,6 +268,7 @@ export const redraw = () => set((s) => ({ renderTick: s.renderTick + 1 }));
 
 export function undo() {
   const s = get();
+  if (s.view === 'vector') return vundo();
   if (s.view === 'scene') return sceneUndo();
   if (!s.past.length || !s.doc) return;
   const doc = s.past[s.past.length - 1];
@@ -266,6 +277,7 @@ export function undo() {
 }
 export function redo() {
   const s = get();
+  if (s.view === 'vector') return vredo();
   if (s.view === 'scene') return sceneRedo();
   if (!s.future.length || !s.doc) return;
   const doc = s.future[0];

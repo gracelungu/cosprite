@@ -80,3 +80,4 @@ Tick a box when it ships. Pull requests welcome; see [CONTRIBUTING.md](CONTRIBUT
 - [x] Live model list and thinking effort from the Claude Code CLI.
 - [x] Assets panel and previews for sprites, scenes, images, SVG, Aseprite, sounds, tracker music, video, palettes, fonts, tilemaps, sprite-sheet data, 3D and voxel models, text, data and engine files.
 - [x] First-run tour.
+- [x] Vector mode (shapes, pen, node editing, gradients, live booleans, SVG in/out, tracing) and a 2D rig and animation library an agent drives through JSON ops. Next: bone tool, pose mode, weight painting and a graph editor in the app ([docs/vector-and-rig.md](docs/vector-and-rig.md)).

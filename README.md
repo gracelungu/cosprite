@@ -111,8 +111,10 @@ animation, 4 frames"*. Then:
 - **Reference assets:** click an asset to point Claude at it (⇧/⌘-click adds more). The open sprite or
   selected scene object is offered automatically, and sprites are rendered to PNG so Claude can see them.
 - **Attach images:** paste, drop or pick reference images; Claude looks at them.
-- **Skills:** type `/` or use *Skills*. cosprite ships four: `pixel-sprite`, `animation-cycle`,
-  `tileset`, `sprite-from-reference`. They live in your project's `.claude/skills/` so you can edit them.
+- **Skills:** type `/` or use *Skills*. cosprite ships four pixel skills (`pixel-sprite`, `animation-cycle`,
+  `tileset`, `sprite-from-reference`) and six vector and rig skills from `skills/` (`vector-handbook`,
+  `vector-art`, `vector-trace`, `vector-edit`, `rig-build`, `rig-animate`). They live in your project's
+  `.claude/skills/` so you can edit them; new versions of the app update the files you haven't edited.
 - **Model, thinking effort, permission mode:** pickers under the message box, listed live from the CLI.
 - **History:** every Claude Code session for the project folder, including ones from your terminal.
   Open one to continue it.
@@ -131,6 +133,12 @@ guide in `.studio/agent-guide.md`.
 right (⌘2), and one bottom panel with **Timeline** and **Assets** tabs (⌘B, ⌘1). Assets has a folder
 list, filters by type, a full-page view and a preview window for every type.
 
+**Vector mode.** The Pixel | Vector switch in Draw opens vector drawings (`*.vector.json`): shapes,
+pen and node editing, gradients, live booleans, layers, SVG in and out, and tracing images into
+vectors. A vector drawing can carry a 2D rig (bones, IK, skinning, blend shapes, swaps, springs) and
+animation clips, built for an agent to drive through JSON ops (`node bin/rig.mjs`). See
+[docs/vector-and-rig.md](docs/vector-and-rig.md) and the rigged sample in `samples/rig-demo/`.
+
 ## Shortcuts
 
 B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V move · H hand · Space pan ·
@@ -142,6 +150,8 @@ B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V
 - `*.sprite.json`: `cosprite/sprite@1`. Size, palette, layers, frames (with durations), tags, pivot,
   and one row string per pixel row: easy to diff and easy for agents to write.
 - `*.scene.json`: `cosprite/scene@1`. Viewport, background, grid and placed sprites.
+- `*.vector.json`: `cosprite/vector@1`. Vector nodes with SVG path strings, plus an optional rig
+  and clips (`node bin/vector.mjs`, `node bin/rig.mjs`).
 - The full spec plus the helper CLI (`node bin/sprite.mjs info|render|from-png|new`) are written to each
   project's `.studio/agent-guide.md`, which the agents read.
 
@@ -149,9 +159,10 @@ B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V
 
 ```
 src/            React app (editor, agent panel, previews, tour)
+skills/         vector and rig skill folders seeded into every project
 server/         Express + WebSocket server: files, projects, agents, skills, connectors, history, security
-shared/         The sprite format, used by both
-bin/sprite.mjs  Small CLI for agents and humans (render, info, convert)
+shared/         The sprite format, the vector format (shared/vector) and the rig library (shared/rig)
+bin/            CLIs for agents and humans: sprite.mjs, vector.mjs, rig.mjs
 tests/          Vitest: parsers, server API, security guards
 ```
 
