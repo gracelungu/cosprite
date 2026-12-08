@@ -261,10 +261,20 @@ export async function seedSkills(root, appDir) {
   const cli = path.join(appDir, 'bin', 'sprite.mjs');
   const dir = path.join(root, '.claude', 'skills');
   for (const [name, s] of Object.entries(builtins(cli))) {
-    const file = path.join(dir, name, 'SKILL.md');
-    if (fs.existsSync(file)) { await refreshSkill(file, cli); continue; }
-    await fsp.mkdir(path.dirname(file), { recursive: true });
-    await fsp.writeFile(file, `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`);
+    const file = path.join(dir, name, 'SKILL.md'), mfile = path.join(dir, name, MANIFEST);
+    const text = `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`;
+    let cur = null, shipped = null;
+    try { cur = await fsp.readFile(file, 'utf8'); } catch {}
+    try { shipped = JSON.parse(await fsp.readFile(mfile, 'utf8')).files?.['SKILL.md'] || null; } catch {}
+    // Update the copy when it is missing or still exactly as shipped (the manifest's hash), or for
+    // ai-sprite-sheet copies from before the manifest (that skill never shipped in a release).
+    // A user's own edits are kept; only CLI paths in them are refreshed.
+    const preManifest = !shipped && cur != null && name === 'ai-sprite-sheet' && cur.includes('# AI sprite sheets (image and video generation)');
+    if (cur == null || cur === text || preManifest || (shipped && sha(cur) === shipped)) {
+      await fsp.mkdir(path.dirname(file), { recursive: true });
+      if (cur !== text) await fsp.writeFile(file, text);
+      await fsp.writeFile(mfile, JSON.stringify({ files: { 'SKILL.md': sha(text) } }, null, 2) + '\n');
+    } else await refreshSkill(file, cli);
   }
   await seedBundledSkills(dir, appDir);
   // Codex-only skills go where Codex finds project skills natively (<project>/.agents/skills).
