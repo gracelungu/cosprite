@@ -162,6 +162,8 @@ export default function App() {
             {!hidden && view === 'scene' && scene && <SceneBottomBar />}
             {!hidden && hasDoc && view !== 'vector' && view !== 'image' && <ZoomControl />}
             {!hidden && film && <FilmCard path={film} onClose={dismissFilm} />}
+            {!hidden && !agentOpen && <button className="float-toggle left" onClick={() => { set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 60); }} title="Show the chat (⌘J)" aria-label="Show the chat"><I.sidebarLeft size={16} /></button>}
+            {!hidden && !rightOpen && view !== 'image' && hasDoc && <button className="float-toggle right" onClick={() => set({ rightOpen: true })} title="Show layers & properties (⌘2)" aria-label="Show layers and properties"><I.sidebarRight size={16} /></button>}
             <StageDrop />
           </div>
           {!hidden && <BottomPanel />}

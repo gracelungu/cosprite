@@ -155,6 +155,10 @@ key in cosprite (**Sprite settings** under the chat box, then **Providers**), in
 Never ask the user to paste a key into the chat. Generations cost the user money: make one
 generation per request, never loop retries, and say which provider and model you used.
 
+**If you are Codex** (running in its sandbox), \`gen\` cannot start a second Codex or reach the
+network. Draw the sheet with your built-in \`image_gen\` tool, copy it into \`generated/\`, then run
+\`node "${cli}" slice <sheet.png> <out.sprite.json> --frame-size 64 --colors 32\`.
+
 **Generations are slow.** A sheet takes 20–90 s, Codex up to a few minutes, a video 2–6 minutes. Run
 \`gen\` commands with a long command timeout (10 minutes; in Claude Code pass \`timeout: 600000\` to
 Bash) and never start a second copy while one is running.

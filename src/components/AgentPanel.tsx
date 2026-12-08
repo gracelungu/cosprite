@@ -504,6 +504,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
         {s.items.map((it, i) => <Row key={i} it={it} codex={isCodex} expand={!!expand[i]} onExpand={() => setExpand((x) => ({ ...x, [i]: !x[i] }))} />)}
         {s.liveThinking && <div className="blk think"><span className="bul">✻</span><div className="body">{s.liveThinking.slice(-600)}</div></div>}
         {s.live && <div className="blk"><span className="bul" style={{ color: '#fff' }}>{isCodex ? '•' : '⏺'}</span><div className="body md prose" dangerouslySetInnerHTML={{ __html: md(s.live) }} /></div>}
+        {s.running && genTool(s) && <GenPlaceholder started={genTool(s)!.started} video={genTool(s)!.video} />}
         {s.running && (
           <div className="spin">
             <span className="star" style={{ color: meta.color }}>{isCodex ? '◦' : star}</span>
@@ -827,4 +828,35 @@ export function md(src: string) {
     flush();
     return out.join('');
   }).join('');
+}
+
+/** The image or video generation the agent is running right now, if any (sprite gen, Codex image_gen). */
+const genStarts = new Map<string, number>();
+function genTool(s: Session): { started: number; video: boolean } | null {
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (it.t !== 'tool') continue;
+    if (it.done) return null;
+    const text = it.name + ' ' + it.summary + ' ' + (typeof it.input === 'string' ? it.input : JSON.stringify(it.input || ''));
+    if (!/image_gen|imagegen|sprite\.mjs"?\s+gen\s|\bgen (sheet|turnaround|animate|image|edit-frame)\b/.test(text)) return null;
+    if (!genStarts.has(it.id)) genStarts.set(it.id, Date.now());
+    return { started: genStarts.get(it.id)!, video: /gen animate|from-video/.test(text) };
+  }
+  return null;
+}
+
+/** "Creating image": a soft, blurred colour field that slowly comes into focus, like ChatGPT's. */
+function GenPlaceholder({ started, video }: { started: number; video: boolean }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const secs = Math.floor((Date.now() - started) / 1000);
+  return (
+    <div className="gen-ph" role="status" aria-live="polite">
+      <div className="gen-ph-canvas">
+        <i className="b1" /><i className="b2" /><i className="b3" />
+        <div className="gen-ph-sheen" />
+      </div>
+      <div className="gen-ph-label"><span className="gen-ph-text">{video ? 'Animating' : 'Creating image'}</span><span className="faint">{secs}s</span></div>
+    </div>
+  );
 }

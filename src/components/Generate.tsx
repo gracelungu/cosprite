@@ -48,7 +48,7 @@ export function GenJobs() {
     <div className="gen-jobs">
       {jobs.map((j) => (
         <div key={j.id} className={'gen-job ' + (j.error ? 'err' : j.done ? 'ok' : '')}>
-          {j.error ? <I.closeCircle size={15} /> : j.done ? <I.checkCircle size={15} /> : <span className="spin" />}
+          {j.error ? <I.closeCircle size={15} /> : j.done ? <I.checkCircle size={15} /> : <span className="gen-spin" />}
           <span className="gj-text"><b>{j.label}</b><span>{j.error || j.text}</span></span>
           {(j.done || j.error) && <button className="ib xs" onClick={() => dropJob(j.id)} title="Dismiss"><I.close size={12} /></button>}
         </div>

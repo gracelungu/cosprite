@@ -183,3 +183,13 @@ describe.skipIf(!hasFfmpeg)('video → sprite', () => {
     expect(v.frames).toBe(4);
   }, 60000);
 });
+
+describe('codex sandbox', () => {
+  it('explains the image_gen + slice route instead of nesting Codex inside its own sandbox', async () => {
+    process.env.CODEX_SANDBOX = 'seatbelt';
+    try {
+      expect(P.inCodexSandbox()).toBe(true);
+      await expect(P.generateImage({ prompt: 'x', provider: 'codex' })).rejects.toThrow(/image_gen.*sprite slice/s);
+    } finally { delete process.env.CODEX_SANDBOX; }
+  });
+});

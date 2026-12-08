@@ -34,7 +34,7 @@ export function spriteSettingsLabel(s: SpriteSettings = useSpriteSettings.getSta
 }
 
 /** The settings as prompt text for the agent, or '' when they are switched off. */
-export function spriteSettingsContext(): string {
+export function spriteSettingsContext(agent = ''): string {
   const s = useSpriteSettings.getState();
   if (!s.on) return '';
   const flags: string[] = [];
@@ -47,5 +47,10 @@ export function spriteSettingsContext(): string {
   add('--provider', s.provider); add('--model', s.model.trim());
   if (s.mode === 'animate' || s.mode === 'auto') add('--video-provider', s.videoProvider);
   const kind = s.mode === 'auto' ? 'pick the generation type that fits the request' : `use \`gen ${s.mode}\``;
+  if (agent === 'codex') {
+    // Codex runs sandboxed: a nested `codex exec` (and network calls) fail there, so it draws with its own image tool.
+    const slice = flags.filter((f) => /^--(frame-size|colors|fps|keep-bg)\b/.test(f)).join(' ');
+    return `[Sprite settings: if this message asks for a sprite to be generated, draw the whole sheet in ONE call of your built-in image_gen tool (${s.frames} frames in a row, same character, flat plain background${s.style.trim() ? ', style: ' + s.style.trim() : ''}), copy it into generated/, then run \`sprite slice <sheet.png> <out.sprite.json>${slice ? ' ' + slice : ''}\`. Do not run \`sprite gen\`: inside your sandbox it cannot start Codex or reach the network. See the cosprite-imagegen skill.]`;
+  }
   return `[Sprite settings: if this message asks for something to be generated, ${kind} with ${flags.join(' ') || 'the defaults'}. One generation per request; see the ai-sprite-sheet skill.]`;
 }

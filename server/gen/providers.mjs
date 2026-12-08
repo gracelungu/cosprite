@@ -190,6 +190,7 @@ function openaiSize(aspect) {
 export async function generateImage(req) {
   const refs = req.images || [];
   const { id, key, model } = resolve('image', req.provider, req.model, refs.length > 0);
+  if (id !== 'codex' && process.env.CODEX_SANDBOX_NETWORK_DISABLED === '1') throw new Error(SANDBOX_HELP);
   const status = req.onStatus || (() => {});
   const full = req.system ? `${req.system.trim()}\n\nREQUEST:\n${req.prompt}` : req.prompt;
   const aspect = ASPECTS.includes(req.aspect) ? req.aspect : undefined;
@@ -261,6 +262,7 @@ export async function generateImage(req) {
  */
 export async function generateVideo(req) {
   const { id, key, model } = resolve('video', req.provider, req.model, true);
+  if (id !== 'codex' && process.env.CODEX_SANDBOX_NETWORK_DISABLED === '1') throw new Error(SANDBOX_HELP);
   const status = req.onStatus || (() => {});
   const seconds = Math.max(2, Math.min(15, Math.round(req.duration || 4)));
   status(`asking ${PROVIDERS[id].name} (${model}) for a ${seconds}s clip`);
@@ -311,7 +313,12 @@ let spawnImpl = spawn;
 /** Tests swap the Codex process out. */
 export function setSpawn(fn) { spawnImpl = fn || spawn; }
 
+/** True inside a Codex agent's sandbox, where a nested `codex exec` and network calls are blocked. */
+export function inCodexSandbox(env = process.env) { return !!env.CODEX_SANDBOX || env.CODEX_SANDBOX_NETWORK_DISABLED === '1'; }
+const SANDBOX_HELP = 'You are running inside the Codex sandbox, which blocks a second Codex and network calls. Draw the sheet with your built-in image_gen tool instead, copy it into generated/, then run `sprite slice <sheet.png> <out.sprite.json> --frame-size 64 --colors 32` (see the cosprite-imagegen skill).';
+
 async function codexImage(req, status) {
+  if (inCodexSandbox()) throw new Error(SANDBOX_HELP);
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'cosprite-codex-'));
   const t0 = Date.now();
   try {

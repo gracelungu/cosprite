@@ -67,12 +67,16 @@ node "{{APP}}/bin/sprite.mjs" from-png items/potion.png items/potion.sprite.json
 ```
 
 **The user wants a sprite sheet or an animation** (several frames, or the message has a
-`[Sprite settings: …]` line): don't slice it by hand. Either let cosprite run the whole pipeline
-with your sign-in (`node "{{APP}}/bin/sprite.mjs" gen sheet "<prompt>" <out.sprite.json> --frames 8
---provider codex`, and the other `gen` commands in the `ai-sprite-sheet` notes), or save your
-`image_gen` sheet into `generated/` and run `node "{{APP}}/bin/sprite.mjs" slice <sheet.png>
-<out.sprite.json> --frame-size 64 --colors 32`. Either way the sheet shows in the editor's
-**Image** tab and the sprite in **Draw**.
+`[Sprite settings: …]` line): draw the whole sheet in ONE `image_gen` call (all frames in a row,
+same character, fixed camera, flat plain background), copy it into `generated/`, then let cosprite
+slice, align and pixelate it:
+
+```bash
+node "{{APP}}/bin/sprite.mjs" slice generated/boy-run-sheet.png characters/boy-run.sprite.json --frame-size 64 --colors 32 --fps 8
+```
+
+Don't run `sprite gen` yourself: inside your sandbox it can't start a second Codex or reach the
+network. The sheet shows in the editor's **Image** tab and the sprite in **Draw**.
 
 **The user wants editable vectors from it:** trace it after saving
 (`node "{{APP}}/bin/vector.mjs" trace <png> <out.vector.json> --colors 8 --drop-background`).
