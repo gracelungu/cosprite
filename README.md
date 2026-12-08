@@ -173,6 +173,7 @@ B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V
 - `*.sprite.json`: `cosprite/sprite@1`. Size, palette, layers, frames (with durations), tags, pivot,
   and one row string per pixel row: easy to diff and easy for agents to write.
 - `*.scene.json`: `cosprite/scene@1`. Viewport, background, grid and placed sprites.
+- `*.anim.json`: `cosprite/image-anim@1`. Frames (rectangles) on a picture, played at full size in the Image tab.
 - `*.vector.json`: `cosprite/vector@1`. Vector nodes with SVG path strings, plus an optional rig
   and clips (`node bin/vector.mjs`, `node bin/rig.mjs`).
 - The full spec plus the helper CLI (`node bin/sprite.mjs info|render|from-png|new|slice|from-video|frames|align|remove-bg|providers|gen`) are written to each

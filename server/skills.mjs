@@ -163,6 +163,13 @@ network. Draw the sheet with your built-in \`image_gen\` tool, copy it into \`ge
 with a fully transparent background: say so in any prompt you write, never pass \`--keep-bg\`, and
 if a result still has a coloured background run \`node "${cli}" remove-bg <sprite>\`.
 
+**Full-size animations from a picture.** The editor's **Image** tab plays a sheet as an animation
+without pixelating it. Its frames live next to the picture in \`<name>.anim.json\`:
+\`{"format":"cosprite/image-anim@1","image":"generated/x.png","fps":8,"loop":true,"anchor":"bottom",
+"frames":[{"x":0,"y":0,"w":256,"h":256}, …]}\` (rectangles on the picture in play order, optional
+\`"ms"\` per frame). Write or edit that file when the user wants the sheet itself animated, reordered
+or retimed; make a \`.sprite.json\` only when they want pixel art.
+
 **Generations are slow.** A sheet takes 20–90 s, Codex up to a few minutes, a video 2–6 minutes. Run
 \`gen\` commands with a long command timeout (10 minutes; in Claude Code pass \`timeout: 600000\` to
 Bash) and never start a second copy while one is running.
