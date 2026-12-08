@@ -14,6 +14,7 @@ import {
   ImageAnim, Rect, animPathFor, newAnim, parseAnim, gridFrames, autoFrames, cellSize, placeInCell, frameMs,
   moveFrame, deleteFrame, duplicateFrame, reverseFrames, pingPong,
 } from '../lib/imageAnim';
+import { removeBackground, estimateBackground } from '../../shared/sheetops.js';
 
 const IMG = /\.(png|jpe?g|webp|gif|bmp)$/i;
 
@@ -99,6 +100,31 @@ export function ImageView() {
     setCur(0); setMode(frames.length > 1 ? 'play' : 'sheet'); setPlaying(frames.length > 1);
   };
 
+  // Make the picture transparent in place (the original is kept under .studio/originals/).
+  const opaque = useMemo(() => {
+    if (!im) return false;
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
+    return !!estimateBackground(g.getImageData(0, 0, c.width, c.height));
+  }, [im]);
+  const clearBackground = async () => {
+    if (!im || !path) return;
+    try {
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
+      const img = g.getImageData(0, 0, c.width, c.height);
+      const out = removeBackground({ width: img.width, height: img.height, data: img.data }, { tolerance: 40, softness: 12 });
+      const backup = '.studio/originals/' + path;
+      const orig = new Uint8Array(await (await fetch(api.fileUrl(path, Date.now()))).arrayBuffer());
+      await api.writeBinary(backup, bytesToBase64(orig));
+      g.putImageData(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), 0, 0);
+      await api.writeBinary(path.replace(/\.[a-z0-9]+$/i, '.png'), await canvasB64(c));
+      toast('Background removed. The original is in ' + backup);
+      await refreshTree();
+      setIm(await loadImage(api.fileUrl(path, Date.now())));
+    } catch (e) { toast((e as Error).message); }
+  };
+
   const onKey = (e: React.KeyboardEvent) => {
     if (!anim || !n || (e.target as HTMLElement).closest('input')) return;
     if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
@@ -123,6 +149,7 @@ export function ImageView() {
             <div className="imgview-bar">
               <span className="imgview-name" title={path!}>{path!.split('/').pop()}{im ? <span className="faint"> · {im.naturalWidth}×{im.naturalHeight}</span> : null}</span>
               <span className="agent-divider" />
+              {opaque && /\.png$/i.test(path!) && <button className="btn small primary" onClick={clearBackground} title="Make the background transparent (the original is kept)"><I.eraser size={13} />Remove background</button>}
               <button className="btn small" onClick={() => sheetImportDialog(path!, 'image')} title="Slice, line up and pixelate it into a pixel sprite for the Draw tab"><I.grid size={13} />Pixel sprite</button>
               <button className="btn small" onClick={() => { addRef(path!); generateInChat(`Animate ${path} as a sprite: `, 'animate'); }} title="Animate it with a video model, in the chat"><I.sparkle size={13} />Animate with AI</button>
               <button className="btn small" onClick={() => addRef(path!, true)} title="Point the agent at this picture"><I.chat size={13} />Use in chat</button>
