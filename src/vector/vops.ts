@@ -267,7 +267,7 @@ export function gradientAngle(p: Paint) { return p.type === 'linear' ? Math.roun
 // ---------------------------------------------------------------------------------------
 // import / export / trace
 
-export function exportSVGText(doc: VDoc) { return SVG.toSVG(doc, {}); }
+export function exportSVGText(doc: VDoc) { return SVG.toSVG(doc, {}); } // project images stay as project-relative paths
 
 export async function importSVGFile(file: File) {
   const text = await file.text();
@@ -308,8 +308,21 @@ export async function traceFile(file: File, opts: { colors: number; detail: numb
 }
 const countPaths = (doc: VDoc) => { let n = 0; VM.walk(doc.nodes, (x: VNode) => { if (x.type === 'path') n++; }); return n; };
 
+/** Project images as data: URLs, for SVG that is loaded as an image (which cannot fetch files). */
+export async function embeddedHrefs(doc: VDoc): Promise<(h: string) => string> {
+  const map = new Map<string, string>();
+  const hrefs = new Set<string>(); VM.walk(doc.nodes, (n: VNode) => { if (n.type === 'image' && SVG.isProjectHref((n as any).href)) hrefs.add((n as any).href); });
+  await Promise.all([...hrefs].map(async (h) => {
+    try {
+      const blob = await (await fetch(api.fileUrl(h))).blob();
+      map.set(h, await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsDataURL(blob); }));
+    } catch {}
+  }));
+  return (h: string) => map.get(h) ?? h;
+}
+
 export async function rasterize(doc: VDoc, scale = 1, pose?: any): Promise<Blob> {
-  const svg = SVG.toSVG(doc, { scale, pose });
+  const svg = SVG.toSVG(doc, { scale, pose, resolveHref: await embeddedHrefs(doc) });
   const img = new Image();
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {

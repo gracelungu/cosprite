@@ -5,6 +5,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useV, vget, vset, beginGesture, gestureBaseDoc, liveDoc, endGesture, setVCanvasSize, fitVector, nodeById, mutate, scopeWorld, parentWorld, playerFor, vtoast } from './vstore';
 import { VM, G, SVG, B, EV, RR, type VDoc, type VNode } from './lib';
 import * as V from './vops';
+import { api } from '../lib/api';
+
+/** Image nodes name project files by relative path; the canvas loads them through the file API. */
+const projectHref = (h: string) => (SVG.isProjectHref(h) ? api.fileUrl(h) : h);
 
 type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rot';
 const CURSORS: Record<string, string> = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', rot: 'grab' };
@@ -61,7 +65,7 @@ export default function VectorCanvas() {
   const artSVG = useMemo(() => {
     try {
       const bones = showBones && doc.rig ? RR.bonesOverlay(doc, pose || restPose) : '';
-      return SVG.toSVG(doc, { ids: true, pose: pose || undefined, width: Math.max(1, Math.round(doc.width * zoom)), height: Math.max(1, Math.round(doc.height * zoom)), idPrefix: 'vc', overlay: bones ? `<g class="bones" pointer-events="none">${bones}</g>` : '' });
+      return SVG.toSVG(doc, { ids: true, resolveHref: projectHref, pose: pose || undefined, width: Math.max(1, Math.round(doc.width * zoom)), height: Math.max(1, Math.round(doc.height * zoom)), idPrefix: 'vc', overlay: bones ? `<g class="bones" pointer-events="none">${bones}</g>` : '' });
     } catch (e) { return `<svg xmlns="http://www.w3.org/2000/svg"><text x="10" y="20" fill="red">${String((e as Error).message).replace(/</g, '&lt;')}</text></svg>`; }
   }, [doc, pose, restPose, zoom, showBones]);
 

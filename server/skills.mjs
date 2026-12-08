@@ -190,6 +190,8 @@ export async function seedSkills(root, appDir) {
     await fsp.writeFile(file, `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`);
   }
   await seedBundledSkills(dir, appDir);
+  // Codex-only skills go where Codex finds project skills natively (<project>/.agents/skills).
+  await seedBundledSkills(path.join(root, '.agents', 'skills'), appDir, CODEX_BUNDLED_DIR);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -200,6 +202,8 @@ export async function seedSkills(root, appDir) {
 // the files the user has not edited and leaves their own edits alone.
 
 export const BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+/** Skills only Codex can use (it has a built-in image_gen tool), seeded into <project>/.agents/skills. */
+export const CODEX_BUNDLED_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills-codex');
 const MANIFEST = '.cosprite-skill.json';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 

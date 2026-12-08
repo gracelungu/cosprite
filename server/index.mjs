@@ -190,12 +190,20 @@ app.get('/api/preview', wrap(async (req, res) => {
   if (/\.vector\.json$/i.test(abs)) {
     // vector drawings preview as SVG (rest pose, or a clip frame with ?clip=&frame=)
     const { parseVector } = await import('../shared/vector/model.js');
-    const { toSVG } = await import('../shared/vector/svg.js');
+    const { toSVG, isProjectHref } = await import('../shared/vector/svg.js');
     const doc = parseVector(await fsp.readFile(abs, 'utf8'));
+    // an SVG shown as <img> cannot fetch files: embed project images
+    const embedded = new Map();
+    const { walk } = await import('../shared/vector/model.js');
+    const hrefs = []; walk(doc.nodes, (n) => { if (n.type === 'image' && isProjectHref(n.href)) hrefs.push(n.href); });
+    for (const h of new Set(hrefs)) {
+      try { const ext = path.extname(h).slice(1).toLowerCase(); embedded.set(h, `data:image/${ext === 'jpg' ? 'jpeg' : ext === 'svg' ? 'svg+xml' : ext};base64,${(await fsp.readFile(resolveIn(ROOT, h))).toString('base64')}`); } catch {}
+    }
+    const resolveHref = (h) => embedded.get(h) ?? (isProjectHref(h) ? null : h);
     let pose;
     if (req.query.clip && doc.rig) { const { createPlayer } = await import('../shared/rig/evaluate.js'); pose = createPlayer(doc, String(req.query.clip)).frame(Number(req.query.frame || 0)); }
     const k = Math.min(1, 320 / Math.max(doc.width, doc.height)) * Number(req.query.scale || 1);
-    return res.set('Cache-Control', 'no-store').type('image/svg+xml').send(toSVG(doc, { scale: k, pose }));
+    return res.set('Cache-Control', 'no-store').type('image/svg+xml').send(toSVG(doc, { scale: k, pose, resolveHref }));
   }
   const doc = /\.(aseprite|ase)$/i.test(abs) ? readAseprite(await fsp.readFile(abs)) : parseSprite(await fsp.readFile(abs, 'utf8'));
   const png = renderSprite(doc, { frame: Number(req.query.frame || 0), scale: Number(req.query.scale || 1), sheet: req.query.sheet === '1' });
@@ -291,6 +299,8 @@ async function buildPrompt(m) {
     const map = Object.entries(eng.folders).map(([k, v]) => `${k} → ${v}/`).join(', ');
     tail.push(`[Project: ${PROJECT.name} (${eng.name}). Save each new asset in the folder for its kind: ${map}. Paths are relative to the project folder.]`);
   }
+  // Codex has a built-in image_gen tool; point it at the skill that lands images in the editor.
+  if (m.provider === 'codex') tail.push('[You can generate and edit images with your built-in image_gen tool. When the user wants a picture, follow the cosprite-imagegen skill to save it into this project and show it on the canvas.]');
   const skills = Array.isArray(m.skills) ? m.skills.filter(Boolean) : [];
   if (skills.length) {
     if (m.provider === 'claude') for (const s of skills) head.push(`Use the ${s} skill.`);

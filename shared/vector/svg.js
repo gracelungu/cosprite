@@ -3,6 +3,9 @@ import { parsePath, writePath, transformContours, mul, invert, IDENTITY, isIdent
 import { nodeContours, localMatrix, isShape, isActiveChild, createVector, normNode, vid, normPaint } from './model.js';
 import { booleanContours } from './boolean.js';
 
+/** An image href that names a file in the project (relative path), not a data:, http(s):, blob: or absolute URL. */
+export const isProjectHref = (h) => typeof h === 'string' && h !== '' && !/^(data:|https?:|blob:|\/|#)/i.test(h);
+
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const mat = (m) => `matrix(${m.map(fmt).join(' ')})`;
 
