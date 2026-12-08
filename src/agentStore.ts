@@ -3,6 +3,7 @@ import { VM } from './vector/lib';
 import { create } from 'zustand';
 import { onEvent, sendEvent } from './lib/api';
 import { get as getStudio, set as setStudio } from './store';
+import { spriteSettingsContext } from './spriteSettings';
 
 export type Provider = 'claude' | 'codex' | 'gemini' | 'opencode' | 'shell' | 'custom';
 export type Item =
@@ -193,7 +194,7 @@ export function sendPrompt(id: string, text: string) {
   if (!s || (!text.trim() && !st.images.length && !st.skills.length)) return;
   const auto = autoRef();
   const useAuto = !!auto && auto.key !== st.dismissedAuto;
-  const ctx = st.contextOn && useAuto ? studioContext() : '';
+  const ctx = [st.contextOn && useAuto ? studioContext() : '', spriteSettingsContext()].filter(Boolean).join('\n');
   const body = text.trim() || (st.images.length ? 'Look at the attached image.' : 'Go ahead.');
   const prompt = ctx ? `${ctx}\n\n${body}` : body;
   const refs = [...new Set([...(useAuto ? auto!.paths : []), ...st.refs])];

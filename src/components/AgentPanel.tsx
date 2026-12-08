@@ -5,6 +5,7 @@ import {
   useAgents, agents, newSession, closeSession, patchSession, sendPrompt, stopRun, studioContext, PROVIDER_META, CLI_PROVIDERS, PERMISSION_MODES, Provider, Session, Item,
   autoRef, baseName, addRef, removeRef, addSkill, removeSkill, addAttachment, removeAttachment, loadSkills, Skill, loadCatalog, effortLabel,
 } from '../agentStore';
+import { useSpriteSettings, setSpriteSettings, spriteSettingsDialog, spriteSettingsLabel } from './Generate';
 import { useStore, set as setStudio, flatten, toast } from '../store';
 import { api, bytesToBase64, kindOfPath } from '../lib/api';
 import { I } from './Icons';
@@ -318,6 +319,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const { contextOn, refs, images, skills: chosenSkills, dismissedAuto, skillList, catalogs, catalogLoading } = useAgents();
+  const sprite = useSpriteSettings();
   const catalog = catalogs[s.provider];
   useEffect(() => { loadCatalog(s.provider); }, [s.provider]);
   const curModel = catalog?.models.find((m) => m.id === (s.model || 'default')) || catalog?.models.find((m) => m.id === 'default') || null;
@@ -488,7 +490,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
   const verb = VERBS[Math.floor(s.startedAt / 1000) % VERBS.length];
   const inst = providers[s.provider];
   const hasUser = s.items.some((it) => it.t === 'user');
-  const chipCount = (showAuto ? 1 : 0) + refs.filter((p) => !(showAuto && auto!.paths.includes(p))).length + images.length + chosenSkills.length;
+  const chipCount = (sprite.on ? 1 : 0) + (showAuto ? 1 : 0) + refs.filter((p) => !(showAuto && auto!.paths.includes(p))).length + images.length + chosenSkills.length;
   const canSend = !!text.trim() || images.length > 0 || chosenSkills.length > 0;
   const preview = popItems[popI];
 
@@ -564,6 +566,13 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
                       <button className="x" onClick={() => removeAttachment(a.path)} title="Remove"><I.close size={10} /></button>
                     </span>
                   ))}
+                  {sprite.on && (
+                    <span className="cchip sprite-set" title="Sprite settings sent with your messages. Click to change them.">
+                      <button className="th" onClick={() => spriteSettingsDialog()}><I.sparkle size={13} /></button>
+                      <button className="lbl" onClick={() => spriteSettingsDialog()}>{spriteSettingsLabel(sprite)}</button><span className="sub">settings</span>
+                      <button className="x" onClick={() => setSpriteSettings({ on: false })} title="Stop sending sprite settings"><I.close size={10} /></button>
+                    </span>
+                  )}
                   {chosenSkills.map((n) => (
                     <span key={n} className="cchip skill" title={skillList.find((x) => x.name === n)?.description}>
                       <span className="th"><I.wand size={13} /></span>
@@ -574,7 +583,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
                 </div>
           </div>}
               <textarea ref={ta} rows={Math.min(8, Math.max(1, text.split('\n').length))} value={text}
-                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : 'Ask your agent, or type / for skills'}
+                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : sprite.on ? 'Describe the sprite to generate, e.g. a knight walking right' : 'Ask your agent, or type / for skills'}
                 onChange={(e) => { setText(e.target.value); setAtI(0); if (pop?.via === 'slash') setPop({ ...pop, i: 0 }); if (pop?.via === 'button') setPop(null); }}
                 onKeyDown={onKey} onPaste={onPaste} />
           <div className="composer-bar">
@@ -587,6 +596,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
             <span className="agent-divider" />
             <button className="cbtn" onClick={pickFiles} title="Attach images (or paste / drop them)"><I.clip size={14} /></button>
             <button className={'cbtn ' + (popState ? 'on' : '')} onClick={() => { if (popState) { setPop(null); if (popState.via === 'slash') setText(''); } else { loadSkills(); setPop({ via: 'button', q: '', i: 0 }); } }} title="Skills and commands (/)"><I.wand size={14} /><span>Skills</span></button>
+            <button className={'cbtn sprite-settings ' + (sprite.on ? 'on' : '')} onClick={() => spriteSettingsDialog()} title="Sprite settings: what kind of sprite to generate, frames, pixel size, provider"><I.sprite size={14} /><span>Sprite settings</span></button>
             <span className="spacer" />
             {s.costUsd > 0 && <span className="cost-t">${s.costUsd.toFixed(3)}</span>}
                 {s.running

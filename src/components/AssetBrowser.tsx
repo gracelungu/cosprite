@@ -10,6 +10,7 @@ import { addRef, useAgents } from '../agentStore';
 import { AssetThumb, previewAsset, KIND_NAME } from './Preview';
 import { useV } from '../vector/vstore';
 import { ASSET_KINDS } from '../lib/api';
+import { sheetImportDialog, generateInChat } from './Generate';
 
 export function addSpriteToScene(path: string, x?: number, y?: number) {
   const s = get();
@@ -71,6 +72,8 @@ export default function AssetDrawer() {
     { sep: true },
     { label: 'Import image…', icon: <I.import size={16} />, onClick: () => pickImport() },
     { label: 'Import sprite sheet…', icon: <I.import size={16} />, onClick: () => pickImport(true) },
+    { sep: true },
+    { label: 'Generate with AI…', icon: <I.wand size={16} />, onClick: () => generateInChat() },
   ]);
 
   const onDrop = async (e: React.DragEvent) => {
@@ -181,8 +184,11 @@ function fileMenu(e: React.MouseEvent, n: TreeNode) {
     ...(n.kind === 'aseprite' ? [{ label: 'Import as sprite', onClick: async () => { const r = await api.post<{ path: string }>('/api/import-aseprite', { path: n.path }); await refreshTree(); openPath(r.path); } }] : []),
     ...(n.kind !== 'sprite' && n.kind !== 'scene' ? [{ label: 'Preview', onClick: () => previewAsset(n.path, n.kind) }] : []),
     ...(n.kind === 'image' ? [
-      { label: 'Convert to sprite', onClick: async () => { const b = await (await fetch(api.fileUrl(n.path))).arrayBuffer(); const r = await api.importPng(n.path.replace(/\.[a-z]+$/i, '.sprite.json'), bytesToBase64(new Uint8Array(b))); await refreshTree(); openPath(r.path); } },
+      { label: 'Make sprite from sheet…', icon: <I.wand size={15} />, onClick: () => sheetImportDialog(n.path, 'image') },
+      { label: 'Convert to sprite (exact pixels)', onClick: async () => { const b = await (await fetch(api.fileUrl(n.path))).arrayBuffer(); const r = await api.importPng(n.path.replace(/\.[a-z]+$/i, '.sprite.json'), bytesToBase64(new Uint8Array(b))); await refreshTree(); openPath(r.path); } },
     ] : []),
+    ...(n.kind === 'video' ? [{ label: 'Extract frames to sprite…', icon: <I.wand size={15} />, onClick: () => sheetImportDialog(n.path, 'video') }] : []),
+    ...(n.kind === 'sprite' ? [{ label: 'Animate with AI…', icon: <I.wand size={15} />, onClick: () => openPath(n.path).then(() => generateInChat('Animate this sprite: ', 'animate')) }] : []),
     { label: 'Use as reference in chat', icon: <I.sparkle size={15} />, onClick: () => addRef(n.path, true) },
     { label: 'Mention in agent prompt', onClick: () => window.dispatchEvent(new CustomEvent('agent:insert', { detail: '@' + n.path + ' ' })) },
     { sep: true },

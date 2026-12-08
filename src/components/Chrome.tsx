@@ -10,6 +10,7 @@ import { api } from '../lib/api';
 import type { Tool } from '../store';
 import { useV, vget, saveVector, flushVectorSave, openVector, vundo, vredo } from '../vector/vstore';
 import { exportVectorDialog } from '../vector/VectorPanels';
+import { generateInChat, providersDialog, editFrameInChat } from './Generate';
 
 /** Square icon button used across the docked chrome. */
 export function TB({ icon, on, onClick, disabled, title, label, accent }: { icon: React.ReactNode; on?: boolean; onClick?: (e: React.MouseEvent) => void; disabled?: boolean; title?: string; label?: string; accent?: boolean }) {
@@ -45,7 +46,9 @@ export function TopBar() {
         try { await api.rename(path, to); await refreshTree(); view === 'sprite' ? await openSprite(to) : view === 'vector' ? await openVector(to) : await openScene(to); } catch (err) { toast((err as Error).message); }
       } },
       { label: 'Duplicate', onClick: async () => { if (view === 'vector') await flushVectorSave(); const r = await api.duplicate(path); await refreshTree(); view === 'sprite' ? openSprite(r.path) : view === 'vector' ? openVector(r.path) : openScene(r.path); } },
-      ...(view === 'sprite' ? [{ label: 'Export…', sc: '⇧⌘E', onClick: exportDialog }, { sep: true }, { label: 'Resize canvas…', onClick: resizeDialog }, { label: 'Trim to content', onClick: A.trimToContent }] : []),
+      ...(view === 'sprite' ? [{ label: 'Export…', sc: '⇧⌘E', onClick: exportDialog }, { sep: true }, { label: 'Resize canvas…', onClick: resizeDialog }, { label: 'Trim to content', onClick: A.trimToContent },
+        { label: 'Line up all frames', onClick: () => A.alignFrames('bottom') }, { label: 'Remove background', onClick: () => A.removeBackground() },
+        { label: 'Edit frame with AI…', icon: <I.wand size={14} />, onClick: editFrameInChat }, { label: 'Animate with AI…', icon: <I.sparkle size={14} />, onClick: () => generateInChat('Animate this sprite: ', 'animate') }] : []),
       ...(view === 'vector' ? [{ label: 'Export…', sc: '⇧⌘E', onClick: exportVectorDialog }] : []),
       { sep: true },
       { label: 'Copy path for agent', onClick: () => { navigator.clipboard?.writeText(path); toast('Copied ' + path); } },
@@ -133,6 +136,7 @@ function ProjectChip() {
       } },
       { sep: true },
       { label: `Game engine: ${p?.layout?.name || 'none'}…`, icon: <I.gear size={14} />, onClick: engineDialog },
+      { label: 'Image & video providers…', icon: <I.wand size={14} />, onClick: () => providersDialog() },
       { label: 'Show in Finder', icon: <I.folder size={14} />, onClick: () => api.post('/api/reveal', {}) },
       { sep: true },
       { label: 'Take the tour', icon: <I.sparkle size={14} />, onClick: () => import('./Tour').then((m) => m.startTour()) },

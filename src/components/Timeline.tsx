@@ -5,11 +5,14 @@ import * as A from '../actions';
 import * as ops from '../lib/ops';
 import { openMenu, prompt } from './Menu';
 import { compositeFrame } from '../../shared/spritefmt.js';
+import { editFrameInChat } from './Generate';
 
 export default function Timeline({ style }: { style?: React.CSSProperties }) {
   const doc = useStore((s) => s.doc);
   const frame = useStore((s) => s.frame), layer = useStore((s) => s.layer), selFrames = useStore((s) => s.selFrames);
   const playing = useStore((s) => s.playing), loop = useStore((s) => s.loop), playTag = useStore((s) => s.playTag), onion = useStore((s) => s.onion);
+  const [dragFrom, setDragFrom] = React.useState<number | null>(null);
+  const [dropAt, setDropAt] = React.useState<number | null>(null);
   const open = true; // lives in the bottom panel, which owns showing and hiding
   if (!doc) return null;
   const n = doc.frames.length;
@@ -35,9 +38,19 @@ export default function Timeline({ style }: { style?: React.CSSProperties }) {
         const v = await prompt('Frame duration (ms)', String(doc.frames[f].duration), selFrames.length > 1 ? `Applies to ${selFrames.length} selected frames.` : '');
         if (v && +v > 0) commit(ops.setFrameDuration(get().doc!, selFrames.length > 1 ? selFrames : f, +v));
       } },
+      { label: 'Set speed (FPS)…', onClick: async () => {
+        const v = await prompt('Frames per second', String(Math.round(1000 / doc.frames[f].duration)), selFrames.length > 1 ? `Applies to ${selFrames.length} selected frames.` : 'Applies to every frame.');
+        if (v && +v > 0) A.setFps(+v);
+      } },
       { label: 'Tag selected frames', onClick: A.addTag },
       { sep: true },
-      { label: 'Delete frame', danger: true, disabled: n < 2, onClick: A.deleteFrame },
+      { label: selFrames.length > 1 ? 'Reverse selected frames' : 'Reverse all frames', onClick: A.reverseFrames },
+      { label: 'Flip horizontally', onClick: () => A.flipFrames('h') },
+      { label: 'Flip vertically', onClick: () => A.flipFrames('v') },
+      { label: 'Line up all frames', onClick: () => A.alignFrames('bottom') },
+      { label: 'Edit frame with AI…', icon: <I.wand size={14} />, onClick: editFrameInChat },
+      { sep: true },
+      { label: selFrames.length > 1 ? `Delete ${selFrames.length} frames` : 'Delete frame', danger: true, disabled: n < 2, onClick: A.deleteFrames },
     ]);
   };
 
@@ -71,7 +84,9 @@ export default function Timeline({ style }: { style?: React.CSSProperties }) {
         <div className="spacer" />
         <button className="ib xs" onClick={() => A.addFrame(false)} title="New frame (N)"><I.plus size={15} /></button>
         <button className="ib xs" onClick={() => A.addFrame(true)} title="Duplicate frame (⇧N)"><I.duplicate size={15} /></button>
-        <button className="ib xs" onClick={A.deleteFrame} disabled={n < 2} title="Delete frame"><I.trash size={15} /></button>
+        <button className="ib xs" onClick={A.reverseFrames} title="Reverse frames (selected, or all)"><I.repeat size={15} /></button>
+        <button className="ib xs" onClick={editFrameInChat} title="Edit this frame with AI"><I.wand size={15} /></button>
+        <button className="ib xs" onClick={A.deleteFrames} disabled={n < 2} title="Delete frame (or the selected frames)"><I.trash size={15} /></button>
       </div>
       {open && (
         <div className="tl-body">
@@ -101,7 +116,11 @@ export default function Timeline({ style }: { style?: React.CSSProperties }) {
             </div>
             <div className="tl-frames">
               {doc.frames.map((fr, f) => (
-                <div key={f} className={'tl-frame ' + (f === frame ? 'cur ' : '') + (selFrames.includes(f) ? 'msel' : '')}
+                <div key={f} className={'tl-frame ' + (f === frame ? 'cur ' : '') + (selFrames.includes(f) ? 'msel ' : '') + (dropAt === f && dragFrom !== null && dragFrom !== f ? (dragFrom < f ? 'drop-after' : 'drop-before') : '')}
+                  draggable onDragStart={(e) => { setDragFrom(f); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-frame', String(f)); }}
+                  onDragOver={(e) => { if (dragFrom !== null) { e.preventDefault(); setDropAt(f); } }}
+                  onDragEnd={() => { setDragFrom(null); setDropAt(null); }}
+                  onDrop={(e) => { e.preventDefault(); if (dragFrom !== null) A.moveFrameTo(dragFrom, f); setDragFrom(null); setDropAt(null); }}
                   onClick={(e) => pickFrame(f, e)} onContextMenu={(e) => frameMenu(f, e)} onDoubleClick={() => editDuration(f)} title={`Frame ${f + 1} · ${fr.duration} ms (double-click to change)`}>
                   <FrameThumb f={f} />
                   <span className="tl-fmeta"><b>{f + 1}</b>{fr.duration}</span>

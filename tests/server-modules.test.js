@@ -17,7 +17,7 @@ describe('skills', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-skills-'));
     await seedSkills(root, '/app');
     const names = (await listSkills(root)).map((s) => s.name);
-    expect(names).toEqual(['animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
+    expect(names).toEqual(['ai-sprite-sheet', 'animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
     // bundled folders come with their references, CLI paths filled in
     const ops = fs.readFileSync(path.join(root, '.claude/skills/vector-handbook/references/rig-ops.md'), 'utf8');
     expect(ops).toContain('node "/app/bin/rig.mjs" apply');

@@ -867,3 +867,47 @@ button.tool-row:hover { background: var(--bg-2); }
 .rigbar { position: absolute; left: 50%; bottom: 66px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--bg); border-radius: 12px; box-shadow: var(--shadow); color: var(--muted); }
 .rigbar .rb-f { min-width: 52px; text-align: right; font-size: 11px; color: var(--text); }
 .v-part { fill: none; stroke: var(--orange); stroke-width: 1; stroke-dasharray: 4 3; opacity: .85; }
+/* --- AI generation (Generate dialog, providers, background jobs) -------------------------------- */
+.dialog:has(.gen-dialog) { width: 520px; }
+.dialog:has(.providers) { width: 600px; max-height: calc(100vh - 48px); overflow: auto; }
+.dialog h2 svg { vertical-align: -2px; margin-right: 4px; }
+.field.area { height: auto; padding: 6px 8px; margin-bottom: 12px; align-items: stretch; }
+.field.area textarea { width: 100%; background: none; border: 0; outline: none; resize: vertical; color: var(--text); font: inherit; line-height: 1.45; }
+.gen-refs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1; min-width: 0; }
+.gen-refs .field { min-width: 180px; }
+.chip-ref { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border-radius: 12px; background: var(--sel-sub); color: var(--text); font-size: 11.5px; }
+.chip-ref button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.chip-ref button:hover { background: var(--bg-3); color: var(--text); }
+button.link, a.link { background: none; border: 0; padding: 0; color: var(--sel); cursor: pointer; font: inherit; text-decoration: none; }
+button.link:hover, a.link:hover { text-decoration: underline; }
+button.link.danger { color: var(--red); }
+.gen-dialog > .link { display: block; margin: 4px 0 10px; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: 6px 0; cursor: pointer; }
+.dialog .actions .spacer { flex: 1; }
+.dialog .warn { color: var(--orange, #ff9f0a); }
+.prov { border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.prov.on { border-color: rgba(48, 209, 88, .45); }
+.prov-h { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.prov p { margin: 0 0 8px; }
+.prov .row.models .field .k { width: auto; }
+.prov-defaults { display: flex; gap: 14px; align-items: center; }
+.gen-jobs { position: fixed; right: 16px; bottom: 16px; z-index: 150; display: flex; flex-direction: column; gap: 8px; width: 320px; }
+.gen-job { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: var(--shadow); animation: rise .2s ease-out; }
+.gen-job.ok svg:first-child { color: var(--green); }
+.gen-job.err svg:first-child { color: var(--red); }
+.gj-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.gj-text b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gj-text span { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--sel); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tl-frame.drop-before { box-shadow: inset 3px 0 0 var(--sel); }
+.tl-frame.drop-after { box-shadow: inset -3px 0 0 var(--sel); }
+
+/* Sprite settings in the chat composer */
+.cchip.sprite-set { background: var(--bg-2); color: var(--text); }
+.cchip.sprite-set button.th, .cchip.sprite-set button.lbl { color: inherit; font: inherit; cursor: pointer; }
+.cchip.sprite-set button.th { color: var(--accent, #d97757); }
+.cchip.sprite-set button.lbl:hover { text-decoration: underline; }
+.cbtn.sprite-settings.on { color: var(--text); }
+.gen-dialog .seg button:disabled { opacity: .4; }
+.cchip.sprite-set .lbl { max-width: 210px; }

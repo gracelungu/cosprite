@@ -7,6 +7,7 @@ import { TopBar, ToolRail } from './components/Chrome';
 import BottomPanel from './components/BottomPanel';
 import ZoomControl from './components/ZoomControl';
 import Tour from './components/Tour';
+import { GenJobs, generateInChat } from './components/Generate';
 import FilmCard from './components/FilmCard';
 import { FILM_DISMISSED_KEY } from './lib/firstOpen';
 import Inspector from './components/Inspector';
@@ -66,6 +67,7 @@ export default function App() {
       if (mod && e.key.toLowerCase() === 'j') { e.preventDefault(); set({ agentOpen: !s.agentOpen }); return; }
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 50); return; }
       // panel shortcuts work everywhere, even while typing in the chat
+      if (mod && e.key.toLowerCase() === 'g' && !e.shiftKey) { e.preventDefault(); generateInChat(); return; }
       if (mod && e.key === '1') { e.preventDefault(); toggleBottom('assets'); return; }
       if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleBottom(s.view === 'sprite' && s.doc ? 'timeline' : 'assets'); return; }
       if (mod && e.key === '2') { e.preventDefault(); set({ rightOpen: !s.rightOpen }); return; }
@@ -167,6 +169,7 @@ export default function App() {
         {showRight && view === 'vector' && vdoc && <VectorInspector />}
       </div>
       {toast && <div className="toast" key={toast.id}><I.checkCircle size={16} style={{ color: 'var(--green)' }} />{toast.text}</div>}
+      <GenJobs />
       <Tour />
       <MenuHost />
       <DialogHost />

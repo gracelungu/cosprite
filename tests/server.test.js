@@ -73,7 +73,7 @@ describe('workspace API', () => {
     expect(fs.readdirSync(path.join(root, '.studio', 'trash')).some((n) => n.endsWith('characters copy'))).toBe(true);
   });
   it('lists the seeded sprite skills', async () => {
-    expect((await (await api('/api/skills')).json()).map((s) => s.name)).toEqual(['animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
+    expect((await (await api('/api/skills')).json()).map((s) => s.name)).toEqual(['ai-sprite-sheet', 'animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
   });
 });
 
@@ -203,5 +203,27 @@ describe('projects', () => {
     expect(fs.readFileSync(path.join(own, 'CLAUDE.md'), 'utf8')).toMatch(/^# Team rules[\s\S]*@\.studio\/agent-guide\.md/);
     expect(fs.readFileSync(path.join(own, 'AGENTS.md'), 'utf8')).toMatch(/^# Our agents/);
     await post('/api/projects/open', { path: root });
+  });
+});
+
+describe('AI generation API', () => {
+  it('lists providers without ever returning a key', async () => {
+    const r = await (await post('/api/gen/providers', { id: 'replicate', key: 'r8_secret_abcd' })).json();
+    expect(r.providers.find((p) => p.id === 'replicate')).toMatchObject({ configured: true, hint: '…abcd', source: 'settings' });
+    const text = await (await api('/api/gen/providers')).text();
+    expect(text).not.toContain('r8_secret');
+    expect(JSON.parse(text)).toHaveProperty('ffmpeg');
+    await post('/api/gen/providers', { id: 'replicate', key: '' });
+  });
+  it('turns a sheet image in the project into a sprite and reports progress on the socket', async () => {
+    const { fakeSheet } = await import('./helpers/fake-sheet.js');
+    const { encodeRGBA } = await import('../server/gen/media.mjs');
+    fs.writeFileSync(path.join(root, 'walk-sheet.png'), encodeRGBA(fakeSheet(4, { offsets: [0, 4, -4, 2] })));
+    const r = await (await post('/api/gen/from-image', { image: 'walk-sheet.png', frameSize: 16, colors: 4, jobId: 'job1' })).json();
+    expect(r).toMatchObject({ ok: true, path: 'characters/walk-sheet.sprite.json', frames: 4 });
+    expect(fs.existsSync(path.join(root, r.path))).toBe(true);
+    const bad = await post('/api/gen/from-image', { image: '../../etc/passwd' });
+    expect(bad.status).toBe(400);
+    expect((await post('/api/gen/nope', {})).status).toBe(404);
   });
 });

@@ -5,6 +5,7 @@ import * as ops from './lib/ops';
 import { compositeFrame, tagFrames, stringifySprite } from '../shared/spritefmt.js';
 import { api, bytesToBase64 } from './lib/api';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
+import * as sheet from '../shared/sheetops.js';
 
 export { undo, redo };
 
@@ -80,6 +81,35 @@ export function mergeDown() { const s = get(); if (!s.doc || s.layer < 1) return
 export function addFrame(copyCurrent = false) { const s = get(); if (!s.doc) return; commit(ops.addFrame(s.doc, s.frame + 1, copyCurrent ? s.frame : undefined)); set({ frame: s.frame + 1 }); }
 export function deleteFrame() { const s = get(); if (!s.doc || s.doc.frames.length < 2) return; commit(ops.deleteFrame(s.doc, s.frame)); set({ frame: Math.max(0, s.frame - 1) }); }
 export function moveFrame(dir: 1 | -1) { const s = get(); if (!s.doc) return; const to = s.frame + dir; if (to < 0 || to >= s.doc.frames.length) return; commit(ops.moveFrame(s.doc, s.frame, to)); set({ frame: to }); }
+
+// Whole-frame edits (Sprite Studio's frame strip). They act on the selected frames, or the current one.
+const targetFrames = () => { const s = get(); return s.selFrames.length > 1 ? s.selFrames.slice().sort((a, b) => a - b) : [s.frame]; };
+/** Drag-and-drop reorder: move frame `from` to position `to`. */
+export function moveFrameTo(from: number, to: number) {
+  const s = get(); if (!s.doc || from === to) return;
+  commit(sheet.moveFrames(s.doc, from, to));
+  set({ frame: to, selFrames: [] });
+}
+export function deleteFrames() {
+  const s = get(); if (!s.doc) return;
+  const list = targetFrames();
+  if (list.length >= s.doc.frames.length) return toast('A sprite needs at least one frame');
+  commit(sheet.deleteFrames(s.doc, list));
+  set({ frame: Math.max(0, Math.min(list[0], s.doc.frames.length - list.length - 1)), selFrames: [] });
+}
+export function reverseFrames() {
+  const s = get(); if (!s.doc) return;
+  const list = s.selFrames.length > 1 ? targetFrames() : s.doc.frames.map((_, i) => i);
+  commit(sheet.reverseFrames(s.doc, list[0], list[list.length - 1]));
+}
+export function flipFrames(axis: 'h' | 'v' = 'h', all = false) {
+  const s = get(); if (!s.doc) return;
+  commit(sheet.flipFrames(s.doc, all ? s.doc.frames.map((_, i) => i) : targetFrames(), axis));
+}
+export function setFps(fps: number) { const s = get(); if (!s.doc) return; commit(sheet.setFps(s.doc, fps, s.selFrames.length > 1 ? targetFrames() : undefined)); }
+export function alignFrames(anchor: 'bottom' | 'center' = 'bottom') { const s = get(); if (!s.doc) return; commit(sheet.alignSpriteFrames(s.doc, anchor)); toast('Frames lined up'); }
+export function removeBackground(tolerance = 40) { const s = get(); if (!s.doc) return; commit(sheet.removeSpriteBackground(s.doc, { tolerance })); toast('Background removed'); }
+
 export function stepFrame(dir: 1 | -1) {
   const s = get(); if (!s.doc) return;
   const n = s.doc.frames.length;
