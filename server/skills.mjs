@@ -159,6 +159,10 @@ generation per request, never loop retries, and say which provider and model you
 network. Draw the sheet with your built-in \`image_gen\` tool, copy it into \`generated/\`, then run
 \`node "${cli}" slice <sheet.png> <out.sprite.json> --frame-size 64 --colors 32\`.
 
+**Transparent backgrounds, strictly.** Every sprite, sheet, turnaround and frame edit must come out
+with a fully transparent background: say so in any prompt you write, never pass \`--keep-bg\`, and
+if a result still has a coloured background run \`node "${cli}" remove-bg <sprite>\`.
+
 **Generations are slow.** A sheet takes 20–90 s, Codex up to a few minutes, a video 2–6 minutes. Run
 \`gen\` commands with a long command timeout (10 minutes; in Claude Code pass \`timeout: 600000\` to
 Bash) and never start a second copy while one is running.
@@ -177,8 +181,8 @@ use the generation type and flags it gives (they picked them in the app); otherw
   \`node "${cli}" gen edit-frame characters/knight-walk.sprite.json 3 "raise the shield higher"\`
 - **Plain image** (concept, reference, base frame): \`node "${cli}" gen image "…" [out.png]\`
 Options that matter: \`--frame-size 64\` (longest side in pixels, the pixel-art scale), \`--colors 32\`
-(palette limit), \`--fps 8\`, \`--style "…"\`, \`--provider fal --model <id>\` to pick a model,
-\`--keep-bg\` to keep the background. Raw generations are kept in \`generated/\`.
+(palette limit), \`--fps 8\`, \`--style "…"\`, \`--provider fal --model <id>\` to pick a model.
+Backgrounds are always removed. Raw generations are kept in \`generated/\`.
 If the user has an image or video MCP connector instead, generate with it, save the file into the
 project, then import it with \`slice\` or \`from-video\` below.
 

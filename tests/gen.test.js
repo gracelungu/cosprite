@@ -193,3 +193,22 @@ describe('codex sandbox', () => {
     } finally { delete process.env.CODEX_SANDBOX; }
   });
 });
+
+describe('transparent output', () => {
+  it('asks OpenAI for alpha, and clears a white backdrop when a model ignores it', async () => {
+    const { encodeRGBA } = await import('../server/gen/media.mjs');
+    const w = 8, h = 8, data = new Uint8ClampedArray(w * h * 4).fill(255);
+    for (const p of [27, 28, 35, 36]) { data[p * 4] = 200; data[p * 4 + 1] = 0; data[p * 4 + 2] = 0; }
+    const png = encodeRGBA({ width: w, height: h, data });
+    let sent;
+    P.setFetch(async (url, init) => { sent = JSON.parse(init.body); return json({ data: [{ b64_json: Buffer.from(png).toString('base64') }] }); });
+    process.env.OPENAI_API_KEY = 'sk-test';
+    try {
+      const r = await G.genImage({ root }, { prompt: 'a red gem', provider: 'openai' });
+      expect(sent).toMatchObject({ background: 'transparent', output_format: 'png' });
+      const out = PNG.sync.read(fs.readFileSync(path.join(root, r.image)));
+      expect(out.data[3]).toBe(0); // the white corner is gone
+      expect(out.data[(27 * 4) + 3]).toBe(255); // the gem stays
+    } finally { delete process.env.OPENAI_API_KEY; P.setFetch(null); }
+  });
+});

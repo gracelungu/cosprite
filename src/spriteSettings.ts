@@ -42,7 +42,7 @@ export function spriteSettingsContext(agent = ''): string {
   if (s.mode === 'auto' || s.mode === 'sheet' || s.mode === 'animate') add('--frames', s.frames);
   if (s.mode === 'animate') add('--seconds', s.seconds);
   if (s.mode === 'turnaround') add('--views', s.views.split(',').map((v) => v.trim()).filter(Boolean).join(','));
-  if (s.mode !== 'image') { add('--frame-size', s.frameSize); add('--colors', s.colors); add('--fps', s.fps); add('--keep-bg', s.keepBg); }
+  if (s.mode !== 'image') { add('--frame-size', s.frameSize); add('--colors', s.colors); add('--fps', s.fps); }
   add('--style', s.style.trim());
   add('--provider', s.provider); add('--model', s.model.trim());
   if (s.mode === 'animate' || s.mode === 'auto') add('--video-provider', s.videoProvider);
@@ -50,7 +50,7 @@ export function spriteSettingsContext(agent = ''): string {
   if (agent === 'codex') {
     // Codex runs sandboxed: a nested `codex exec` (and network calls) fail there, so it draws with its own image tool.
     const slice = flags.filter((f) => /^--(frame-size|colors|fps|keep-bg)\b/.test(f)).join(' ');
-    return `[Sprite settings: if this message asks for a sprite to be generated, draw the whole sheet in ONE call of your built-in image_gen tool (${s.frames} frames in a row, same character, flat plain background${s.style.trim() ? ', style: ' + s.style.trim() : ''}), copy it into generated/, then run \`sprite slice <sheet.png> <out.sprite.json>${slice ? ' ' + slice : ''}\`. Do not run \`sprite gen\`: inside your sandbox it cannot start Codex or reach the network. See the cosprite-imagegen skill.]`;
+    return `[Sprite settings: if this message asks for a sprite to be generated, draw the whole sheet in ONE call of your built-in image_gen tool (${s.frames} frames in a row, same character, STRICTLY transparent background: alpha 0 around the character, no floor, shadow or scenery${s.style.trim() ? ', style: ' + s.style.trim() : ''}), copy it into generated/, then run \`sprite slice <sheet.png> <out.sprite.json>${slice ? ' ' + slice : ''}\`. Do not run \`sprite gen\`: inside your sandbox it cannot start Codex or reach the network. See the cosprite-imagegen skill.]`;
   }
   return `[Sprite settings: if this message asks for something to be generated, ${kind} with ${flags.join(' ') || 'the defaults'}. One generation per request; see the ai-sprite-sheet skill.]`;
 }

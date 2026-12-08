@@ -200,20 +200,26 @@ export async function generateImage(req) {
     out = await codexImage({ ...req, model: model === 'default' ? null : model, full }, status);
   } else if (id === 'openai') {
     let j;
+    // gpt-image models can return real alpha; ask for it, and retry without if a model refuses.
+    const alpha = req.transparent ? { background: 'transparent', output_format: 'png' } : {};
+    const call = async (extra) => {
     if (refs.length) {
       const fd = new FormData();
       fd.append('model', model);
       fd.append('prompt', full);
       fd.append('size', openaiSize(aspect));
       refs.forEach((r, i) => fd.append('image[]', new Blob([r.buffer], { type: r.mime || 'image/png' }), `ref${i}.png`));
-      for (const [k, v] of Object.entries(req.extra || {})) fd.append(k, String(v));
+      for (const [k, v] of Object.entries({ ...extra, ...(req.extra || {}) })) fd.append(k, String(v));
       j = await asJson(await fetchImpl('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: fd }), 'OpenAI');
     } else {
       j = await asJson(await fetchImpl('https://api.openai.com/v1/images/generations', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ model, prompt: full, size: openaiSize(aspect), n: 1, ...(req.extra || {}) }),
+        body: JSON.stringify({ model, prompt: full, size: openaiSize(aspect), n: 1, ...extra, ...(req.extra || {}) }),
       }), 'OpenAI');
     }
+    return j;
+    };
+    try { j = await call(alpha); } catch (e) { if (req.transparent && /background|output_format|transparen/i.test(e.message)) j = await call({}); else throw e; }
     const d = j?.data?.[0];
     if (d?.b64_json) out = { buffer: Buffer.from(d.b64_json, 'base64'), mime: 'image/png' };
     else if (d?.url) out = await download(d.url);

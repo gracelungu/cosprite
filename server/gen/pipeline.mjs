@@ -140,12 +140,25 @@ async function refs(ctx, list) {
 export async function genImage(ctx, o) {
   const status = ctx.onStatus || (() => {});
   const images = await refs(ctx, o.refs);
-  const system = o.raw ? undefined : o.kind === 'base' ? P.baseFrameSystem(o.style) : undefined;
-  const r = await generateImage({ provider: o.provider, model: o.model, prompt: o.prompt, system, images, aspect: o.aspect, resolution: o.resolution, extra: o.extra, onStatus: status });
-  const img = await decodeImage(r.buffer);
+  // Transparent by default, strictly: only --opaque (a background or scene) keeps the backdrop.
+  const opaque = !!o.opaque;
+  const system = o.raw ? undefined : o.kind === 'base' ? P.baseFrameSystem(o.style) : opaque ? undefined : P.TRANSPARENT_IMAGE;
+  const r = await generateImage({ provider: o.provider, model: o.model, prompt: o.prompt, system, images, aspect: o.aspect, resolution: o.resolution, extra: o.extra, transparent: !opaque, onStatus: status });
+  let img = await decodeImage(r.buffer);
+  if (!opaque && !transparentBorder(img)) { status('removing the background'); img = removeBackground(img); }
   const rel = o.out ? relOf(ctx.root, unique(ctx.root, o.out)) : null;
   const saved = rel ? (await writeFile(inside(ctx.root, rel), encodeRGBA(img)), rel) : await keepRaw(ctx.root, slug(o.prompt, 'image'), encodeRGBA(img), 'png');
   return { image: saved, provider: r.provider, model: r.model, width: img.width, height: img.height };
+}
+
+/** Most of the image's edge is already fully transparent (the model honoured the request). */
+function transparentBorder(img) {
+  const { width: w, height: h, data: d } = img;
+  let clear = 0, n = 0;
+  const at = (x, y) => { n++; if (d[(y * w + x) * 4 + 3] === 0) clear++; };
+  for (let x = 0; x < w; x++) { at(x, 0); at(x, h - 1); }
+  for (let y = 1; y < h - 1; y++) { at(0, y); at(w - 1, y); }
+  return clear / n > 0.9;
 }
 
 /** prompt (+ refs) → sprite sheet → .sprite.json. */
@@ -155,7 +168,7 @@ export async function genSheet(ctx, o) {
   const { cols, rows } = o.cols && o.rows ? { cols: +o.cols, rows: +o.rows } : P.gridFor(count);
   const images = await refs(ctx, o.refs);
   const system = P.sheetSystem({ cols, rows, count, style: o.style, enhance: o.enhance });
-  const r = await generateImage({ provider: o.provider, model: o.model, prompt: o.prompt, system, images, aspect: o.aspect || P.aspectFor(cols, rows), resolution: o.resolution, extra: o.extra, onStatus: status });
+  const r = await generateImage({ transparent: true, provider: o.provider, model: o.model, prompt: o.prompt, system, images, aspect: o.aspect || P.aspectFor(cols, rows), resolution: o.resolution, extra: o.extra, onStatus: status });
   const img = await decodeImage(r.buffer);
   const raw = await keepRaw(ctx.root, slug(o.prompt, 'sheet'), encodeRGBA(img), 'png');
   status('slicing and cleaning up the frames');
@@ -175,7 +188,7 @@ export async function genTurnaround(ctx, o) {
   const status = ctx.onStatus || (() => {});
   const views = (o.views && o.views.length ? o.views : ['front', 'side', 'back']).map(String);
   const images = await refs(ctx, o.refs);
-  const r = await generateImage({ provider: o.provider, model: o.model, prompt: o.prompt, system: P.turnaroundSystem(views, o.style), images, aspect: views.length > 2 ? '16:9' : '4:3', resolution: o.resolution, extra: o.extra, onStatus: status });
+  const r = await generateImage({ transparent: true, provider: o.provider, model: o.model, prompt: o.prompt, system: P.turnaroundSystem(views, o.style), images, aspect: views.length > 2 ? '16:9' : '4:3', resolution: o.resolution, extra: o.extra, onStatus: status });
   const img = await decodeImage(r.buffer);
   const raw = await keepRaw(ctx.root, slug(o.prompt, 'turnaround'), encodeRGBA(img), 'png');
   status('splitting the views');
@@ -244,7 +257,7 @@ export async function editFrame(ctx, o) {
   const f = Math.max(0, Math.min(doc.frames.length - 1, Number(o.frame) || 0));
   const k = Math.max(1, Math.ceil(512 / Math.max(doc.width, doc.height)));
   const sent = flatten(resizeNearest(frameToRGBA(doc, f), doc.width * k, doc.height * k), '#ffffff');
-  const r = await generateImage({ provider: o.provider, model: o.model, prompt: o.prompt, system: P.frameEditSystem(o.style), images: [{ buffer: encodeRGBA(sent), mime: 'image/png' }], aspect: o.aspect, extra: o.extra, onStatus: status });
+  const r = await generateImage({ transparent: true, provider: o.provider, model: o.model, prompt: o.prompt, system: P.frameEditSystem(o.style), images: [{ buffer: encodeRGBA(sent), mime: 'image/png' }], aspect: o.aspect, extra: o.extra, onStatus: status });
   let img = await decodeImage(r.buffer);
   const raw = await keepRaw(ctx.root, slug(path.basename(o.sprite).replace(/\.sprite\.json$/, '') + '-frame-' + f + '-edit'), encodeRGBA(img), 'png');
   status('fitting the new frame');

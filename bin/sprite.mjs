@@ -53,7 +53,8 @@ AI generation (image and video providers: see "providers")
   gen turnaround "<prompt>" [out.sprite.json] [--views front,side,back] [--ref file]
   gen animate    "<motion>" [out.sprite.json] (--ref sprite-or-image | --prompt "character") [--frames 12] [--seconds 4]
                  [--video-provider P] [--video-model M] [--anchor none|bottom] [--start S --end S]
-  gen image      "<prompt>" [out.png] [--ref file]… [--aspect 1:1] [--raw]
+  gen image      "<prompt>" [out.png] [--ref file]… [--aspect 1:1] [--raw] [--opaque]
+                 transparent background unless --opaque (for backgrounds and scenes)
   gen edit-frame <file.sprite.json> <frame> "<instruction>" [--layer L] [--any-colors]
   Raw generations are kept in generated/. --ref takes .sprite.json (rendered big) or images.`;
 
@@ -186,7 +187,7 @@ async function genCommand() {
   else if (sub === 'animate') {
     const ref = refsList[0];
     r = await G.genAnimation(ctx, { ...common, refs: refsList.slice(1), ref, motion: a || die('gen animate "<motion>"'), prompt: typeof flags.prompt === 'string' ? flags.prompt : undefined, out: rel(b), frames: n(flags.frames), seconds: n(flags.seconds), videoProvider: flags['video-provider'], videoModel: flags['video-model'], start: n(flags.start), end: n(flags.end) });
-  } else if (sub === 'image') r = await G.genImage(ctx, { ...common, prompt: a || die('gen image "<prompt>"'), out: rel(b), raw: !!flags.raw });
+  } else if (sub === 'image') r = await G.genImage(ctx, { ...common, prompt: a || die('gen image "<prompt>"'), out: rel(b), raw: !!flags.raw, opaque: !!flags.opaque });
   else if (sub === 'edit-frame') r = await G.editFrame(ctx, { ...common, sprite: rel(a || die(help)), frame: Number(b), prompt: c || die('gen edit-frame <file> <frame> "<instruction>"'), layer: n(flags.layer), keepPalette: !flags['any-colors'] });
   else die(help);
   console.log(JSON.stringify(r, null, 2));

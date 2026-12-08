@@ -135,7 +135,6 @@ function SettingsBody({ info, close }: { info: ProviderInfo | null; close: () =>
         <div className="row"><label>Style</label><div className="field"><input value={s.style} placeholder="clean pixel art, limited palette, dark 1px outline" onChange={(e) => put({ style: e.target.value })} /></div></div>
         {s.mode !== 'image' && <div className="row"><label>Colours</label><div className="field"><input type="number" min={0} max={256} value={s.colors} onChange={(e) => put({ colors: Math.max(0, +e.target.value) })} /><span className="u">{s.colors ? 'max' : 'keep all'}</span></div>
           <label style={{ width: 'auto' }}>FPS</label><div className="field"><input type="number" min={1} max={60} value={s.fps} onChange={(e) => put({ fps: Math.max(1, +e.target.value) })} /></div></div>}
-        {s.mode !== 'image' && <label className="check"><input type="checkbox" checked={s.keepBg} onChange={(e) => put({ keepBg: e.target.checked })} /> Keep the background</label>}
       </>}
       <div className="actions">
         <button type="button" className="btn" onClick={() => { close(); providersDialog(); }}><I.gear size={14} />Providers</button>
@@ -218,10 +217,9 @@ function SheetImport({ path, kind, close }: { path: string; kind: 'image' | 'vid
   const [frames, setFrames] = useState(12);
   const [start, setStart] = useState(''), [end, setEnd] = useState('');
   const [frameSize, setFrameSize] = useState(64), [colors, setColors] = useState(32);
-  const [keepBg, setKeepBg] = useState(false);
   const [anchor, setAnchor] = useState(kind === 'video' ? 'none' : 'bottom');
   const go = () => {
-    const common = { frameSize, colors, removeBg: !keepBg, anchor };
+    const common = { frameSize, colors, removeBg: true, anchor };
     close();
     if (kind === 'image') runGen('from-image', { image: path, layout, cols, rows, ...common }, 'Sheet · ' + path.split('/').pop());
     else runGen('from-video', { video: path, frames, start: start || undefined, end: end || undefined, ...common }, 'Video · ' + path.split('/').pop());
@@ -253,7 +251,6 @@ function SheetImport({ path, kind, close }: { path: string; kind: 'image' | 'vid
         <div className="seg" style={{ flex: 1 }}>{[32, 48, 64, 96, 128, 0].map((n) => <button key={n} className={frameSize === n ? 'on' : ''} onClick={() => setFrameSize(n)}>{n || 'Full'}</button>)}</div>
       </div>
       <div className="row"><label>Colours</label><div className="field"><input type="number" min={0} max={256} value={colors} onChange={(e) => setColors(Math.max(0, +e.target.value))} /><span className="u">{colors ? 'max' : 'keep all'}</span></div></div>
-      <label className="check"><input type="checkbox" checked={keepBg} onChange={(e) => setKeepBg(e.target.checked)} /> Keep the background</label>
       <div className="actions"><button className="btn" onClick={() => close()}>Cancel</button><button className="btn primary" onClick={go}>Make sprite</button></div>
     </div>
   );

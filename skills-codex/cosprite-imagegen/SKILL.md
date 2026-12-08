@@ -14,11 +14,14 @@ skill covers getting the result into cosprite.
 ## 1. Generate
 
 - Use the built-in `image_gen` tool, one call per distinct image (`n` only for variants of one
-  prompt). Ask for a **transparent background** for anything that will sit on top of other art
-  (characters, props, icons, effects); keep a full background for backgrounds and scenes.
+  prompt). **Transparent backgrounds are strict:** every character, sprite, sheet, prop, icon or
+  effect must be a PNG with a fully transparent background (alpha 0 around the subject, no floor,
+  ground shadow, frame or scenery). Say "transparent background" in every such prompt and check the
+  result has alpha before saving; if it came back on a colour, regenerate once or run
+  `sprite remove-bg`. Only backgrounds and scenes the user asked for as such are opaque.
 - Match the project: if the user has a house style or the request names one (for our films:
   flat cut-paper cartoon shapes, cobalt and gold), say so in the prompt. For pixel art, ask for
-  "pixel art, crisp hard pixels, limited palette, no anti-aliasing, plain background".
+  "pixel art, crisp hard pixels, limited palette, no anti-aliasing, transparent background".
 - Look at the result (`view_image`) before you place it. Regenerate once with one targeted change
   if it misses the brief.
 
@@ -59,7 +62,7 @@ node "{{APP}}/bin/vector.mjs" place-image characters/fox.png characters/fox.vect
 ```
 
 **A pixel sprite is open (`open=….sprite.json`), or the user wants a sprite:** generate at a
-small size with a flat background, then convert. Prefer redrawing by hand over a raw conversion
+small size on a transparent background, then convert. Prefer redrawing by hand over a raw conversion
 (the `sprite-from-reference` skill describes the clean-up):
 
 ```bash
@@ -68,7 +71,7 @@ node "{{APP}}/bin/sprite.mjs" from-png items/potion.png items/potion.sprite.json
 
 **The user wants a sprite sheet or an animation** (several frames, or the message has a
 `[Sprite settings: …]` line): draw the whole sheet in ONE `image_gen` call (all frames in a row,
-same character, fixed camera, flat plain background), copy it into `generated/`, then let cosprite
+same character, fixed camera, strictly transparent background), copy it into `generated/`, then let cosprite
 slice, align and pixelate it:
 
 ```bash
