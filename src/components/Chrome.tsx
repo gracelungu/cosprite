@@ -1,5 +1,5 @@
 import React from 'react';
-import { useStore, set, get, setView, save, saveScene, undo, redo, openSprite, openScene, refreshTree, toast, toggleBottom } from '../store';
+import { useStore, set, get, setView, save, saveScene, undo, redo, openSprite, openScene, refreshTree, toast, toggleBottom, openImage } from '../store';
 import { I, Logo } from './Icons';
 import { openMenu } from './Menu';
 import { prompt, confirm } from './Menu';
@@ -23,20 +23,20 @@ export function TB({ icon, on, onClick, disabled, title, label, accent }: { icon
 
 export function TopBar() {
   const view = useStore((s) => s.view);
-  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath);
+  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath), imagePath = useStore((s) => s.imagePath);
   const vpath = useV((s) => s.path), vsave = useV((s) => s.saveState), vpast = useV((s) => s.past.length), vfuture = useV((s) => s.future.length), vdoc = useV((s) => s.doc);
   const saveState0 = useStore((s) => (s.view === 'sprite' ? s.saveState : s.sceneSaveState));
-  const saveState = view === 'vector' ? vsave : saveState0;
+  const saveState = view === 'vector' ? vsave : view === 'image' ? 'saved' : saveState0;
   const agentOpen = useStore((s) => s.agentOpen), rightOpen = useStore((s) => s.rightOpen);
   const past0 = useStore((s) => (s.view === 'sprite' ? s.past.length : s.scenePast.length));
   const future0 = useStore((s) => (s.view === 'sprite' ? s.future.length : s.sceneFuture.length));
-  const past = view === 'vector' ? vpast : past0, future = view === 'vector' ? vfuture : future0;
-  const path = view === 'sprite' ? spritePath : view === 'vector' ? vpath : scenePath;
+  const past = view === 'vector' ? vpast : view === 'image' ? 0 : past0, future = view === 'vector' ? vfuture : view === 'image' ? 0 : future0;
+  const path = view === 'sprite' ? spritePath : view === 'vector' ? vpath : view === 'image' ? imagePath : scenePath;
   const title = path ? path.split('/').pop()!.replace(/\.(sprite|scene|vector)\.json$/, '') : 'cosprite';
   const stateColor = saveState === 'saved' ? 'var(--green)' : saveState === 'error' ? 'var(--red)' : 'var(--orange)';
 
   const docMenu = (e: React.MouseEvent) => {
-    if (!path) return;
+    if (!path || view === 'image') return;
     openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), [
       { label: 'Rename…', onClick: async () => {
         const ext = view === 'sprite' ? '.sprite.json' : view === 'vector' ? '.vector.json' : '.scene.json';
@@ -61,7 +61,7 @@ export function TopBar() {
   const doc = useStore((s) => s.doc), scene = useStore((s) => s.scene);
   const sub = view === 'vector' && vdoc ? `Vector · ${vdoc.width}×${vdoc.height}${vdoc.rig ? ` · rig ${vdoc.rig.bones.length} bones · ${(vdoc.clips || []).length} clips` : ''}`
     : view === 'sprite' && doc ? `Sprite · ${doc.width}×${doc.height} · ${doc.frames.length} frame${doc.frames.length > 1 ? 's' : ''}`
-    : view === 'scene' && scene ? `Scene · ${scene.viewport.width}×${scene.viewport.height} · ${scene.objects.length} objects` : 'No file open';
+    : view === 'image' ? (imagePath ? 'Image' + (imagePath.startsWith('generated/') ? ' · AI generation' : '') : 'Pictures') : view === 'scene' && scene ? `Scene · ${scene.viewport.width}×${scene.viewport.height} · ${scene.objects.length} objects` : 'No file open';
   const bottomOpen = useStore((s) => s.bottomOpen);
   const ask = () => { set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 60); };
 
@@ -83,16 +83,14 @@ export function TopBar() {
       </div>
 
       <div className="tb-center">
-        <div className="segmented">
-          <button className={view === 'sprite' || view === 'vector' ? 'on' : ''} onClick={() => setView(drawMode())} title="Draw (pixel or vector)"><I.pencil size={13} />Draw</button>
-          <button className={view === 'scene' ? 'on' : ''} onClick={() => { if (!get().scene) return void newAssetDialog('scenes', 'scene'); setView('scene'); }} title="Compose (scene)"><I.scene size={13} />Compose</button>
+        <div className="segmented mode-switch" role="tablist" aria-label="Editor">
+          <button role="tab" aria-selected={view === 'sprite'} className={view === 'sprite' ? 'on' : ''} onClick={() => setView('sprite')} title="Draw pixel sprites"><I.grid size={13} />Draw</button>
+          <button role="tab" aria-selected={view === 'vector'} className={view === 'vector' ? 'on' : ''} onClick={() => { if (!vget().doc) return void newAssetDialog('', 'vector'); setView('vector'); }} title="Vector drawings and 2D rigs"><I.brush size={13} />Vector</button>
+          <button role="tab" aria-selected={view === 'image'} className={view === 'image' ? 'on' : ''} onClick={() => openImage(get().imagePath)} title="Pictures and AI-generated sprite sheets"><I.image size={13} />Image</button>
         </div>
-        {(view === 'sprite' || view === 'vector') && (
-          <div className="segmented mode-switch" title="Pixel art or vector drawing">
-            <button className={view === 'sprite' ? 'on' : ''} onClick={() => { setDrawMode('sprite'); setView('sprite'); }}><I.grid size={13} />Pixel</button>
-            <button className={view === 'vector' ? 'on' : ''} onClick={() => { setDrawMode('vector'); if (!vget().doc) return void newAssetDialog('', 'vector'); setView('vector'); }}><I.brush size={13} />Vector</button>
-          </div>
-        )}
+        <div className="segmented">
+          <button className={view === 'scene' ? 'on' : ''} onClick={() => { if (!get().scene) return void newAssetDialog('scenes', 'scene'); setView('scene'); }} title="Compose sprites into a scene"><I.scene size={13} />Compose</button>
+        </div>
       </div>
 
       <div className="panel-toggles" role="group" aria-label="Panels">
@@ -107,9 +105,6 @@ export function TopBar() {
   );
 }
 
-/** Which drawing mode the Draw tab returns to. */
-function drawMode(): 'sprite' | 'vector' { try { return localStorage.getItem('drawMode') === 'vector' && vget().doc ? 'vector' : 'sprite'; } catch { return 'sprite'; } }
-function setDrawMode(m: 'sprite' | 'vector') { try { localStorage.setItem('drawMode', m); } catch {} }
 
 function ProjectChip() {
   const info = useStore((s) => s.info);

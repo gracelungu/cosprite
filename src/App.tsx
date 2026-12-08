@@ -18,6 +18,7 @@ import { I } from './components/Icons';
 import * as A from './actions';
 import type { Tool } from './store';
 import VectorCanvas from './vector/VectorCanvas';
+import { ImageView } from './components/ImageView';
 import { VectorToolbar, VectorInspector, RigBar, exportVectorDialog } from './vector/VectorPanels';
 import { useV, saveVector } from './vector/vstore';
 
@@ -126,7 +127,7 @@ export default function App() {
   }, []);
 
   const showRight = rightOpen && !hidden && stageW >= 420;
-  const hasDoc = (view === 'sprite' && !!doc) || (view === 'scene' && !!scene) || (view === 'vector' && !!vdoc);
+  const hasDoc = view === 'image' || (view === 'sprite' && !!doc) || (view === 'scene' && !!scene) || (view === 'vector' && !!vdoc);
 
   return (
     <div className="app">
@@ -139,6 +140,7 @@ export default function App() {
             {view === 'sprite' && doc && <SpriteCanvas />}
             {view === 'scene' && scene && <SceneComposer />}
             {view === 'vector' && vdoc && <VectorCanvas />}
+            {view === 'image' && <ImageView />}
             {!hasDoc && (
               <div className="empty">
                 <div>
@@ -158,7 +160,7 @@ export default function App() {
             {!hidden && view === 'vector' && vdoc && <VectorToolbar />}
             {!hidden && view === 'vector' && vdoc && vdoc.rig && <RigBar />}
             {!hidden && view === 'scene' && scene && <SceneBottomBar />}
-            {!hidden && hasDoc && view !== 'vector' && <ZoomControl />}
+            {!hidden && hasDoc && view !== 'vector' && view !== 'image' && <ZoomControl />}
             {!hidden && film && <FilmCard path={film} onClose={dismissFilm} />}
             <StageDrop />
           </div>

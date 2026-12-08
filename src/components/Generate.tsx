@@ -140,7 +140,7 @@ function SettingsBody({ info, close }: { info: ProviderInfo | null; close: () =>
       <div className="actions">
         <button type="button" className="btn" onClick={() => { close(); providersDialog(); }}><I.gear size={14} />Providers</button>
         <span className="spacer" />
-        {cur.on && <button type="button" className="btn" onClick={() => { setSpriteSettings({ on: false }); close(); }} title="Stop sending sprite settings with your messages">Turn off</button>}
+        {cur.on && <button type="button" className="btn" onClick={() => { setSpriteSettings({ on: false }); close(); }} title="Switch the chat back to Code: the agent draws sprites itself">Use Code instead</button>}
         <button className="btn primary"><I.check size={14} />Use these settings</button>
       </div>
     </form>

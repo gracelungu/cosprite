@@ -144,7 +144,7 @@ function folderList(nodes: TreeNode[], depth = 0, out: { path: string; name: str
 function flat(nodes: TreeNode[], out: TreeNode[] = []) { for (const n of nodes) { if (n.type === 'file' && n.kind && ASSET_KINDS.includes(n.kind) && !/^(AGENTS|CLAUDE)\.md$/.test(n.path)) out.push(n); if (n.children) flat(n.children, out); } return out; }
 
 function Grid({ items, onOpen }: { items: TreeNode[]; onOpen: () => void }) {
-  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath), view = useStore((s) => s.view);
+  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath), view = useStore((s) => s.view), imagePath = useStore((s) => s.imagePath);
   const vpath = useV((s) => s.path);
   const touched = useStore((s) => s.agentTouched);
   const refs = useAgents((a) => a.refs);
@@ -153,13 +153,13 @@ function Grid({ items, onOpen }: { items: TreeNode[]; onOpen: () => void }) {
       {items.map((n) => {
         const t = touched[n.path];
         return (
-          <div key={n.path + (t || '')} className={'acard ' + ((view === 'sprite' ? spritePath : view === 'vector' ? vpath : scenePath) === n.path ? 'sel ' : '') + (refs.includes(n.path) ? 'ref ' : '') + (t && Date.now() - t < 3000 ? 'touched' : '')} title={n.path}
+          <div key={n.path + (t || '')} className={'acard ' + ((view === 'sprite' ? spritePath : view === 'vector' ? vpath : view === 'image' ? imagePath : scenePath) === n.path ? 'sel ' : '') + (refs.includes(n.path) ? 'ref ' : '') + (t && Date.now() - t < 3000 ? 'touched' : '')} title={n.path}
             draggable={n.kind === 'sprite'} onDragStart={(e) => { e.dataTransfer.setData('application/x-sprite', n.path); e.dataTransfer.effectAllowed = 'copy'; }}
             onClick={(e) => {
               const add = e.shiftKey || e.metaKey || e.ctrlKey;
               addRef(n.path, false, add);
               if (add) return; // multi-select only collects references
-              if (n.kind === 'sprite' || n.kind === 'scene' || n.path.endsWith('.vector.json')) { openPath(n.path); onOpen(); }
+              if (n.kind === 'sprite' || n.kind === 'scene' || n.kind === 'image' || n.path.endsWith('.vector.json')) { openPath(n.path); onOpen(); }
               else previewAsset(n.path, n.kind); // everything else opens in its preview
             }} onContextMenu={(e) => fileMenu(e, n)}>
             <button className="aref" title="Use as reference in chat (⇧-click to add)" onClick={(e) => { e.stopPropagation(); addRef(n.path, true, e.shiftKey || e.metaKey || e.ctrlKey); }}><I.sparkle size={13} /></button>

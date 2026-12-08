@@ -490,7 +490,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
   const verb = VERBS[Math.floor(s.startedAt / 1000) % VERBS.length];
   const inst = providers[s.provider];
   const hasUser = s.items.some((it) => it.t === 'user');
-  const chipCount = (sprite.on ? 1 : 0) + (showAuto ? 1 : 0) + refs.filter((p) => !(showAuto && auto!.paths.includes(p))).length + images.length + chosenSkills.length;
+  const chipCount = (showAuto ? 1 : 0) + refs.filter((p) => !(showAuto && auto!.paths.includes(p))).length + images.length + chosenSkills.length;
   const canSend = !!text.trim() || images.length > 0 || chosenSkills.length > 0;
   const preview = popItems[popI];
 
@@ -555,6 +555,13 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
         {atItems.length > 0 && !popState && <div className="slash">{atItems.map((n, i) => <div key={n.path} className={i === atI % atItems.length ? 'on' : ''} onClick={() => setText(text.replace(/@[\w./ -]*$/, '@' + n.path + ' '))}><b style={{ width: 'auto' }}>@{n.path}</b></div>)}</div>}
 
         <div className={'composer ' + (s.running ? 'busy' : '')}>
+          <div className="composer-mode" role="tablist" aria-label="How the agent makes sprites">
+            <div className="seg-mini">
+              <button role="tab" aria-selected={!sprite.on} className={!sprite.on ? 'on' : ''} onClick={() => setSpriteSettings({ on: false })} title="The agent draws sprites itself, pixel by pixel, with code"><I.code size={12} />Code</button>
+              <button role="tab" aria-selected={sprite.on} className={sprite.on ? 'on' : ''} onClick={() => setSpriteSettings({ on: true })} title="The agent generates sprite sheets with an image or video model"><I.image size={12} />Image</button>
+            </div>
+            {sprite.on && <button className="mode-sum" onClick={() => spriteSettingsDialog()} title="Sprite settings">{spriteSettingsLabel(sprite)}</button>}
+          </div>
           {chipCount > 0 && <div className="composer-chips-top">
                 <div className="cchips">
                   {showAuto && <RefChip paths={auto!.paths} label={auto!.label} note={contextOn ? auto!.note : auto!.note + ' · no context'} auto onRemove={() => agents.set({ dismissedAuto: auto!.key })} />}
@@ -566,13 +573,6 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
                       <button className="x" onClick={() => removeAttachment(a.path)} title="Remove"><I.close size={10} /></button>
                     </span>
                   ))}
-                  {sprite.on && (
-                    <span className="cchip sprite-set" title="Sprite settings sent with your messages. Click to change them.">
-                      <button className="th" onClick={() => spriteSettingsDialog()}><I.sparkle size={13} /></button>
-                      <button className="lbl" onClick={() => spriteSettingsDialog()}>{spriteSettingsLabel(sprite)}</button><span className="sub">settings</span>
-                      <button className="x" onClick={() => setSpriteSettings({ on: false })} title="Stop sending sprite settings"><I.close size={10} /></button>
-                    </span>
-                  )}
                   {chosenSkills.map((n) => (
                     <span key={n} className="cchip skill" title={skillList.find((x) => x.name === n)?.description}>
                       <span className="th"><I.wand size={13} /></span>
@@ -583,7 +583,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
                 </div>
           </div>}
               <textarea ref={ta} rows={Math.min(8, Math.max(1, text.split('\n').length))} value={text}
-                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : sprite.on ? 'Describe the sprite to generate, e.g. a knight walking right' : 'Ask your agent, or type / for skills'}
+                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : sprite.on ? 'Describe the sprite, e.g. a knight walking' : 'Ask your agent, or type / for skills'}
                 onChange={(e) => { setText(e.target.value); setAtI(0); if (pop?.via === 'slash') setPop({ ...pop, i: 0 }); if (pop?.via === 'button') setPop(null); }}
                 onKeyDown={onKey} onPaste={onPaste} />
           <div className="composer-bar">
@@ -596,7 +596,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
             <span className="agent-divider" />
             <button className="cbtn" onClick={pickFiles} title="Attach images (or paste / drop them)"><I.clip size={14} /></button>
             <button className={'cbtn ' + (popState ? 'on' : '')} onClick={() => { if (popState) { setPop(null); if (popState.via === 'slash') setText(''); } else { loadSkills(); setPop({ via: 'button', q: '', i: 0 }); } }} title="Skills and commands (/)"><I.wand size={14} /><span>Skills</span></button>
-            <button className={'cbtn sprite-settings ' + (sprite.on ? 'on' : '')} onClick={() => spriteSettingsDialog()} title="Sprite settings: what kind of sprite to generate, frames, pixel size, provider"><I.sprite size={14} /><span>Sprite settings</span></button>
+            <button className={'cbtn sprite-settings ' + (sprite.on ? 'on' : '')} onClick={() => spriteSettingsDialog()} title="Sprite settings: kind of sprite, frames, pixel size, provider and keys" aria-label="Sprite settings"><I.gear size={14} /></button>
             <span className="spacer" />
             {s.costUsd > 0 && <span className="cost-t">${s.costUsd.toFixed(3)}</span>}
                 {s.running

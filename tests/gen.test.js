@@ -20,6 +20,7 @@ beforeAll(async () => {
   for (const k of ENV) { saved[k] = process.env[k]; delete process.env[k]; }
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'cos-gen-home-'));
   process.env.COSPRITE_HOME = home;
+  process.env.CODEX_BIN = '/nonexistent/codex'; // a real signed-in Codex on this machine must not count as set up
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cos-gen-')));
   P = await import('../server/gen/providers.mjs');
   G = await import('../server/gen/pipeline.mjs');
