@@ -13,7 +13,7 @@ const RANGE = { sprite: [0.25, 64], scene: [0.05, 16] } as const;
 export default function ZoomControl() {
   const view = useStore((s) => s.view);
   const z = useStore((s) => (s.view === 'sprite' ? s.zoom : s.sceneZoom));
-  const [lo, hi] = RANGE[view === "vector" ? "scene" : view];
+  const [lo, hi] = RANGE[view === "sprite" ? "sprite" : "scene"];
   const toT = (v: number) => Math.round((Math.log(v / lo) / Math.log(hi / lo)) * 1000);
   const fromT = (t: number) => lo * Math.pow(hi / lo, t / 1000);
 

@@ -7,7 +7,7 @@ import { sampleFilm, FILM_DISMISSED_KEY } from './lib/firstOpen';
 import { openVector, onVectorFs, vundo, vredo, vget, setVectorToast } from './vector/vstore';
 
 export type Tool = 'pencil' | 'eraser' | 'fill' | 'line' | 'rect' | 'ellipse' | 'picker' | 'select' | 'move' | 'hand';
-export type View = 'sprite' | 'scene' | 'vector';
+export type View = 'sprite' | 'scene' | 'vector' | 'image';
 
 export interface SceneObject {
   id: string; name: string; sprite: string; x: number; y: number; scale: number; flipX: boolean; flipY: boolean;
@@ -25,6 +25,7 @@ interface State {
   fsVersion: Record<string, number>; // bumps when a file changes on disk (for thumbnails)
   agentTouched: Record<string, number>; // files changed externally recently (highlight)
   view: View;
+  imagePath: string | null; // the picture shown in the Image tab
   toast: { text: string; id: number } | null;
 
   // sprite editor
@@ -60,7 +61,7 @@ interface State {
 }
 
 export const useStore = create<State>(() => ({
-  info: null, tree: [], agents: {}, fsVersion: {}, agentTouched: {}, view: 'sprite', toast: null,
+  info: null, tree: [], agents: {}, fsVersion: {}, agentTouched: {}, view: 'sprite', imagePath: null, toast: null,
   spritePath: null, doc: null, past: [], future: [], savedText: '', saveState: 'saved',
   frame: 0, layer: 0, selFrames: [], selection: null,
   tool: 'pencil', primary: fromHex('#1a1c2c'), secondary: 0, brush: 1,
@@ -126,7 +127,10 @@ export async function boot(): Promise<{ film: string | null } | undefined> {
   // A fresh launch opens the ninja sprite; otherwise restore the last view.
   const lastVector = safeLocal('lastVector');
   if (lastVector && all.some((n) => n.path === lastVector)) { try { await openVector(lastVector); } catch {} }
-  if (v === 'scene' && get().scene) setView('scene');
+  const lastImage = safeLocal('lastImage');
+  if (lastImage && all.some((n) => n.path === lastImage)) set({ imagePath: lastImage });
+  if (v === 'image') setView('image');
+  else if (v === 'scene' && get().scene) setView('scene');
   else if (v === 'vector' && vget().doc) setView('vector');
   else if (v) saveLocal('view', v === 'vector' ? 'sprite' : v);
   return { film };
@@ -142,6 +146,7 @@ export function flatten(nodes: TreeNode[], out: TreeNode[] = []) {
 
 export async function openPath(path: string) {
   if (path.endsWith('.vector.json')) { await openVector(path); setView('vector'); return; }
+  if (/\.(png|jpe?g|webp|gif|bmp)$/i.test(path)) return openImage(path);
   if (path.endsWith('.sprite.json')) return openSprite(path);
   if (path.endsWith('.scene.json')) return openScene(path);
 }
@@ -171,6 +176,9 @@ export async function openScene(path: string, switchView = true) {
 }
 
 export function setView(view: View) { set({ view }); saveLocal('view', view); }
+
+/** Show a picture (a generated sheet, a reference, a background) in the Image tab. */
+export function openImage(path: string | null) { set({ imagePath: path, view: 'image' }); saveLocal('view', 'image'); if (path) saveLocal('lastImage', path); }
 
 export async function loadSceneSprites(scene: SceneDoc, force?: string) {
   const need = [...new Set(scene.objects.map((o) => o.sprite))].filter((p) => force === p || !get().spriteCache[p]);

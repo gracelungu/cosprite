@@ -5,6 +5,7 @@ import {
   useAgents, agents, newSession, closeSession, patchSession, sendPrompt, stopRun, studioContext, PROVIDER_META, CLI_PROVIDERS, PERMISSION_MODES, Provider, Session, Item,
   autoRef, baseName, addRef, removeRef, addSkill, removeSkill, addAttachment, removeAttachment, loadSkills, Skill, loadCatalog, effortLabel,
 } from '../agentStore';
+import { useSpriteSettings, setSpriteSettings, spriteSettingsDialog, spriteSettingsLabel } from './Generate';
 import { useStore, set as setStudio, flatten, toast } from '../store';
 import { api, bytesToBase64, kindOfPath } from '../lib/api';
 import { I } from './Icons';
@@ -318,6 +319,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
   const scroller = useRef<HTMLDivElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const { contextOn, refs, images, skills: chosenSkills, dismissedAuto, skillList, catalogs, catalogLoading } = useAgents();
+  const sprite = useSpriteSettings();
   const catalog = catalogs[s.provider];
   useEffect(() => { loadCatalog(s.provider); }, [s.provider]);
   const curModel = catalog?.models.find((m) => m.id === (s.model || 'default')) || catalog?.models.find((m) => m.id === 'default') || null;
@@ -502,6 +504,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
         {s.items.map((it, i) => <Row key={i} it={it} codex={isCodex} expand={!!expand[i]} onExpand={() => setExpand((x) => ({ ...x, [i]: !x[i] }))} />)}
         {s.liveThinking && <div className="blk think"><span className="bul">✻</span><div className="body">{s.liveThinking.slice(-600)}</div></div>}
         {s.live && <div className="blk"><span className="bul" style={{ color: '#fff' }}>{isCodex ? '•' : '⏺'}</span><div className="body md prose" dangerouslySetInnerHTML={{ __html: md(s.live) }} /></div>}
+        {s.running && genTool(s) && <GenPlaceholder started={genTool(s)!.started} video={genTool(s)!.video} />}
         {s.running && (
           <div className="spin">
             <span className="star" style={{ color: meta.color }}>{isCodex ? '◦' : star}</span>
@@ -553,6 +556,13 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
         {atItems.length > 0 && !popState && <div className="slash">{atItems.map((n, i) => <div key={n.path} className={i === atI % atItems.length ? 'on' : ''} onClick={() => setText(text.replace(/@[\w./ -]*$/, '@' + n.path + ' '))}><b style={{ width: 'auto' }}>@{n.path}</b></div>)}</div>}
 
         <div className={'composer ' + (s.running ? 'busy' : '')}>
+          <div className="composer-mode" role="tablist" aria-label="How the agent makes sprites">
+            <div className="seg-mini">
+              <button role="tab" aria-selected={!sprite.on} className={!sprite.on ? 'on' : ''} onClick={() => setSpriteSettings({ on: false })} title="The agent draws sprites itself, pixel by pixel, with code"><I.code size={12} />Code</button>
+              <button role="tab" aria-selected={sprite.on} className={sprite.on ? 'on' : ''} onClick={() => setSpriteSettings({ on: true })} title="The agent generates sprite sheets with an image or video model"><I.image size={12} />Image</button>
+            </div>
+            {sprite.on && <button className="mode-sum" onClick={() => spriteSettingsDialog()} title="Sprite settings">{spriteSettingsLabel(sprite)}</button>}
+          </div>
           {chipCount > 0 && <div className="composer-chips-top">
                 <div className="cchips">
                   {showAuto && <RefChip paths={auto!.paths} label={auto!.label} note={contextOn ? auto!.note : auto!.note + ' · no context'} auto onRemove={() => agents.set({ dismissedAuto: auto!.key })} />}
@@ -574,7 +584,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
                 </div>
           </div>}
               <textarea ref={ta} rows={Math.min(8, Math.max(1, text.split('\n').length))} value={text}
-                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : 'Ask your agent, or type / for skills'}
+                placeholder={s.running ? 'Agent is working… (esc to interrupt)' : sprite.on ? 'Describe the sprite, e.g. a knight walking' : 'Ask your agent, or type / for skills'}
                 onChange={(e) => { setText(e.target.value); setAtI(0); if (pop?.via === 'slash') setPop({ ...pop, i: 0 }); if (pop?.via === 'button') setPop(null); }}
                 onKeyDown={onKey} onPaste={onPaste} />
           <div className="composer-bar">
@@ -587,6 +597,7 @@ function Chat({ s, visible }: { s: Session; visible: boolean }) {
             <span className="agent-divider" />
             <button className="cbtn" onClick={pickFiles} title="Attach images (or paste / drop them)"><I.clip size={14} /></button>
             <button className={'cbtn ' + (popState ? 'on' : '')} onClick={() => { if (popState) { setPop(null); if (popState.via === 'slash') setText(''); } else { loadSkills(); setPop({ via: 'button', q: '', i: 0 }); } }} title="Skills and commands (/)"><I.wand size={14} /><span>Skills</span></button>
+            <button className={'cbtn sprite-settings ' + (sprite.on ? 'on' : '')} onClick={() => spriteSettingsDialog()} title="Sprite settings: kind of sprite, frames, pixel size, provider and keys" aria-label="Sprite settings"><I.gear size={14} /></button>
             <span className="spacer" />
             {s.costUsd > 0 && <span className="cost-t">${s.costUsd.toFixed(3)}</span>}
                 {s.running
@@ -817,4 +828,35 @@ export function md(src: string) {
     flush();
     return out.join('');
   }).join('');
+}
+
+/** The image or video generation the agent is running right now, if any (sprite gen, Codex image_gen). */
+const genStarts = new Map<string, number>();
+function genTool(s: Session): { started: number; video: boolean } | null {
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (it.t !== 'tool') continue;
+    if (it.done) return null;
+    const text = it.name + ' ' + it.summary + ' ' + (typeof it.input === 'string' ? it.input : JSON.stringify(it.input || ''));
+    if (!/image_gen|imagegen|sprite\.mjs"?\s+gen\s|\bgen (sheet|turnaround|animate|image|edit-frame)\b/.test(text)) return null;
+    if (!genStarts.has(it.id)) genStarts.set(it.id, Date.now());
+    return { started: genStarts.get(it.id)!, video: /gen animate|from-video/.test(text) };
+  }
+  return null;
+}
+
+/** "Creating image": a soft, blurred colour field that slowly comes into focus, like ChatGPT's. */
+function GenPlaceholder({ started, video }: { started: number; video: boolean }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(id); }, []);
+  const secs = Math.floor((Date.now() - started) / 1000);
+  return (
+    <div className="gen-ph" role="status" aria-live="polite">
+      <div className="gen-ph-canvas">
+        <i className="b1" /><i className="b2" /><i className="b3" />
+        <div className="gen-ph-sheen" />
+      </div>
+      <div className="gen-ph-label"><span className="gen-ph-text">{video ? 'Animating' : 'Creating image'}</span><span className="faint">{secs}s</span></div>
+    </div>
+  );
 }

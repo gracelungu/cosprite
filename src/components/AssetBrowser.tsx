@@ -10,6 +10,7 @@ import { addRef, useAgents } from '../agentStore';
 import { AssetThumb, previewAsset, KIND_NAME } from './Preview';
 import { useV } from '../vector/vstore';
 import { ASSET_KINDS } from '../lib/api';
+import { sheetImportDialog, generateInChat } from './Generate';
 
 export function addSpriteToScene(path: string, x?: number, y?: number) {
   const s = get();
@@ -71,6 +72,8 @@ export default function AssetDrawer() {
     { sep: true },
     { label: 'Import image…', icon: <I.import size={16} />, onClick: () => pickImport() },
     { label: 'Import sprite sheet…', icon: <I.import size={16} />, onClick: () => pickImport(true) },
+    { sep: true },
+    { label: 'Generate with AI…', icon: <I.wand size={16} />, onClick: () => generateInChat() },
   ]);
 
   const onDrop = async (e: React.DragEvent) => {
@@ -141,7 +144,7 @@ function folderList(nodes: TreeNode[], depth = 0, out: { path: string; name: str
 function flat(nodes: TreeNode[], out: TreeNode[] = []) { for (const n of nodes) { if (n.type === 'file' && n.kind && ASSET_KINDS.includes(n.kind) && !/^(AGENTS|CLAUDE)\.md$/.test(n.path)) out.push(n); if (n.children) flat(n.children, out); } return out; }
 
 function Grid({ items, onOpen }: { items: TreeNode[]; onOpen: () => void }) {
-  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath), view = useStore((s) => s.view);
+  const spritePath = useStore((s) => s.spritePath), scenePath = useStore((s) => s.scenePath), view = useStore((s) => s.view), imagePath = useStore((s) => s.imagePath);
   const vpath = useV((s) => s.path);
   const touched = useStore((s) => s.agentTouched);
   const refs = useAgents((a) => a.refs);
@@ -150,13 +153,13 @@ function Grid({ items, onOpen }: { items: TreeNode[]; onOpen: () => void }) {
       {items.map((n) => {
         const t = touched[n.path];
         return (
-          <div key={n.path + (t || '')} className={'acard ' + ((view === 'sprite' ? spritePath : view === 'vector' ? vpath : scenePath) === n.path ? 'sel ' : '') + (refs.includes(n.path) ? 'ref ' : '') + (t && Date.now() - t < 3000 ? 'touched' : '')} title={n.path}
+          <div key={n.path + (t || '')} className={'acard ' + ((view === 'sprite' ? spritePath : view === 'vector' ? vpath : view === 'image' ? imagePath : scenePath) === n.path ? 'sel ' : '') + (refs.includes(n.path) ? 'ref ' : '') + (t && Date.now() - t < 3000 ? 'touched' : '')} title={n.path}
             draggable={n.kind === 'sprite'} onDragStart={(e) => { e.dataTransfer.setData('application/x-sprite', n.path); e.dataTransfer.effectAllowed = 'copy'; }}
             onClick={(e) => {
               const add = e.shiftKey || e.metaKey || e.ctrlKey;
               addRef(n.path, false, add);
               if (add) return; // multi-select only collects references
-              if (n.kind === 'sprite' || n.kind === 'scene' || n.path.endsWith('.vector.json')) { openPath(n.path); onOpen(); }
+              if (n.kind === 'sprite' || n.kind === 'scene' || n.kind === 'image' || n.path.endsWith('.vector.json')) { openPath(n.path); onOpen(); }
               else previewAsset(n.path, n.kind); // everything else opens in its preview
             }} onContextMenu={(e) => fileMenu(e, n)}>
             <button className="aref" title="Use as reference in chat (⇧-click to add)" onClick={(e) => { e.stopPropagation(); addRef(n.path, true, e.shiftKey || e.metaKey || e.ctrlKey); }}><I.sparkle size={13} /></button>
@@ -181,8 +184,11 @@ function fileMenu(e: React.MouseEvent, n: TreeNode) {
     ...(n.kind === 'aseprite' ? [{ label: 'Import as sprite', onClick: async () => { const r = await api.post<{ path: string }>('/api/import-aseprite', { path: n.path }); await refreshTree(); openPath(r.path); } }] : []),
     ...(n.kind !== 'sprite' && n.kind !== 'scene' ? [{ label: 'Preview', onClick: () => previewAsset(n.path, n.kind) }] : []),
     ...(n.kind === 'image' ? [
-      { label: 'Convert to sprite', onClick: async () => { const b = await (await fetch(api.fileUrl(n.path))).arrayBuffer(); const r = await api.importPng(n.path.replace(/\.[a-z]+$/i, '.sprite.json'), bytesToBase64(new Uint8Array(b))); await refreshTree(); openPath(r.path); } },
+      { label: 'Make sprite from sheet…', icon: <I.wand size={15} />, onClick: () => sheetImportDialog(n.path, 'image') },
+      { label: 'Convert to sprite (exact pixels)', onClick: async () => { const b = await (await fetch(api.fileUrl(n.path))).arrayBuffer(); const r = await api.importPng(n.path.replace(/\.[a-z]+$/i, '.sprite.json'), bytesToBase64(new Uint8Array(b))); await refreshTree(); openPath(r.path); } },
     ] : []),
+    ...(n.kind === 'video' ? [{ label: 'Extract frames to sprite…', icon: <I.wand size={15} />, onClick: () => sheetImportDialog(n.path, 'video') }] : []),
+    ...(n.kind === 'sprite' ? [{ label: 'Animate with AI…', icon: <I.wand size={15} />, onClick: () => openPath(n.path).then(() => generateInChat('Animate this sprite: ', 'animate')) }] : []),
     { label: 'Use as reference in chat', icon: <I.sparkle size={15} />, onClick: () => addRef(n.path, true) },
     { label: 'Mention in agent prompt', onClick: () => window.dispatchEvent(new CustomEvent('agent:insert', { detail: '@' + n.path + ' ' })) },
     { sep: true },

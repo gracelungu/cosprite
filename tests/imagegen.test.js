@@ -49,7 +49,7 @@ describe('codex image generation support', () => {
 
   it('refuses images outside the project folder', () => {
     const root = project();
-    expect(() => execFileSync(process.execPath, [path.join(APP, 'bin', 'vector.mjs'), 'place-image', path.join(root, 'backgrounds', 'red.png'), 'x.vector.json'], { cwd: os.tmpdir(), stdio: 'pipe' })).toThrow();
+    expect(() => execFileSync(process.execPath, [path.join(APP, 'bin', 'vector.mjs'), 'place-image', path.join(root, 'backgrounds', 'red.png'), 'x.vector.json'], { cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'cs-other-')), stdio: 'pipe' })).toThrow();
   });
 
   it('render and to-svg embed project images', () => {

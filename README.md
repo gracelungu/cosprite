@@ -35,7 +35,11 @@ undoable with ⌘Z.
 
 - **OpenCode**: install the [OpenCode CLI](https://opencode.ai/docs/), run `opencode` once to connect a model provider, then select **OpenCode** in the agent picker. Chat uses your OpenCode permissions; use Terminal for interactive permission prompts.
 
-cosprite runs these CLIs with your own sign-in; it never asks for or stores API keys.
+cosprite runs these CLIs with your own sign-in; it never asks for or stores their API keys.
+
+**An image/video API key** *(optional)*: for AI generation in the chat (sprite sheets, video animation, frame edits): a key for at least one of [fal](https://fal.ai/dashboard/keys), [OpenAI](https://platform.openai.com/api-keys), [Gemini](https://aistudio.google.com/apikey) or [Replicate](https://replicate.com/account/api-tokens). Add it in the app (*Sprite settings* under the chat box → *Providers*), or just install the Codex CLI and sign in with ChatGPT (Codex then draws with OpenAI's image model, no key needed), or set `FAL_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `REPLICATE_API_TOKEN`. Saved keys live in `~/.cosprite/providers.json` (mode 600) and are only sent to their own provider.
+
+**ffmpeg** *(optional)*: for video animation and importing video clips (`brew install ffmpeg`).
 
 ### Get it running
 
@@ -111,8 +115,8 @@ animation, 4 frames"*. Then:
 - **Reference assets:** click an asset to point Claude at it (⇧/⌘-click adds more). The open sprite or
   selected scene object is offered automatically, and sprites are rendered to PNG so Claude can see them.
 - **Attach images:** paste, drop or pick reference images; Claude looks at them.
-- **Skills:** type `/` or use *Skills*. cosprite ships four pixel skills (`pixel-sprite`, `animation-cycle`,
-  `tileset`, `sprite-from-reference`) and six vector and rig skills from `skills/` (`vector-handbook`,
+- **Skills:** type `/` or use *Skills*. cosprite ships five pixel skills (`pixel-sprite`, `animation-cycle`,
+  `tileset`, `sprite-from-reference`, `ai-sprite-sheet`) and six vector and rig skills from `skills/` (`vector-handbook`,
   `vector-art`, `vector-trace`, `vector-edit`, `rig-build`, `rig-animate`). They live in your project's
   `.claude/skills/` so you can edit them; new versions of the app update the files you haven't edited.
 - **Model, thinking effort, permission mode:** pickers under the message box, listed live from the CLI.
@@ -123,6 +127,25 @@ animation, 4 frames"*. Then:
 - When a request finishes, the chat shows **what was made**: playable, clickable cards for every new
   or changed asset. A new sprite opens in the editor.
 - **Terminal mode** runs the real interactive CLI (needs `node-pty`, installed automatically where possible).
+
+**Generate in the chat (⌘G).** Sprite Studio's generator, built in: ask Claude for a sprite in the chat
+("a knight walking right, 8 frames") and click an asset to keep it on-model. The **Sprite settings** button
+under the message box picks what kind of generation to run, frames, pixel size, colours, provider and
+model; they are sent with your messages until you remove the settings chip. The kinds:
+- **Sprite sheet:** one image-model call draws every frame; cosprite removes the background and the grid
+  or ground lines the model drew, finds each sprite, lines the frames up on one baseline, scales them to
+  your pixel size and reduces the palette. The result is a normal sprite you can edit.
+- **Animate (video):** a start frame (your sprite, or one drawn from the prompt) is animated by a video
+  model (Kling, Veo, …) and evenly spaced frames become the sprite.
+- **Turnaround:** front, side and back views, one tagged frame each.
+- **Image:** a plain image for concepts or references.
+- **Edit frame with AI** (timeline or file menu): starts a chat message to redraw the current frame
+  ("close the eyes"), snapped back to the sprite's palette.
+- Any PNG sheet or video in Assets: right-click, *Make sprite from sheet…* / *Extract frames to sprite…*.
+- Providers are pluggable: fal and Replicate reach hundreds of models by id; every model id can be changed.
+  Raw generations are kept in `generated/`.
+- The timeline reorders frames by drag and drop, and reverses, flips, retimes (FPS), lines up and deletes
+  the selected frames. Agents get all of this through the CLI and the `ai-sprite-sheet` skill.
 
 **Projects.** The project menu (top left) creates a project in a folder you pick, opens an existing
 folder (for example your Godot or Unity project), switches between projects, and sets the game engine.
@@ -143,16 +166,17 @@ animation clips, built for an agent to drive through JSON ops (`node bin/rig.mjs
 
 B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V move · H hand · Space pan ·
 ⌘-scroll zoom · 0 fit · [ ] brush size · X swap colours · , . frames · Enter play · N new frame ·
-⌘Z / ⇧⌘Z undo/redo · ⌘J chat · ⌘K ask · ⌘B timeline · ⌘1 assets · ⌘2 layers · ? all shortcuts.
+⌘Z / ⇧⌘Z undo/redo · ⌘G generate · ⌘J chat · ⌘K ask · ⌘B timeline · ⌘1 assets · ⌘2 layers · ? all shortcuts.
 
 ## File formats
 
 - `*.sprite.json`: `cosprite/sprite@1`. Size, palette, layers, frames (with durations), tags, pivot,
   and one row string per pixel row: easy to diff and easy for agents to write.
 - `*.scene.json`: `cosprite/scene@1`. Viewport, background, grid and placed sprites.
+- `*.anim.json`: `cosprite/image-anim@1`. Frames (rectangles) on a picture, played at full size in the Image tab.
 - `*.vector.json`: `cosprite/vector@1`. Vector nodes with SVG path strings, plus an optional rig
   and clips (`node bin/vector.mjs`, `node bin/rig.mjs`).
-- The full spec plus the helper CLI (`node bin/sprite.mjs info|render|from-png|new`) are written to each
+- The full spec plus the helper CLI (`node bin/sprite.mjs info|render|from-png|new|slice|from-video|frames|align|remove-bg|providers|gen`) are written to each
   project's `.studio/agent-guide.md`, which the agents read.
 
 ## Project layout
@@ -161,7 +185,8 @@ B/E/G pencil/eraser/fill · L/U/O line/rect/ellipse · I picker · M select · V
 src/            React app (editor, agent panel, previews, tour)
 skills/         vector and rig skill folders seeded into every project
 server/         Express + WebSocket server: files, projects, agents, skills, connectors, history, security
-shared/         The sprite format, the vector format (shared/vector) and the rig library (shared/rig)
+server/gen/     Image/video providers (fal, OpenAI, Gemini, Codex, Replicate) and the generation pipeline
+shared/         The sprite format, the vector format (shared/vector) and the rig library (shared/rig), plus the sheet tools (slice, align, background removal)
 bin/            CLIs for agents and humans: sprite.mjs, vector.mjs, rig.mjs
 tests/          Vitest: parsers, server API, security guards
 ```

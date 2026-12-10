@@ -185,6 +185,15 @@ node "${cli}" render <file.sprite.json> [out.png] [--frame N] [--scale S] [--she
 node "${cli}" from-png <in.png> <out.sprite.json> [--frame-width W] [--frame-height H] [--frames N] [--duration MS] [--key "#rrggbb"]
 node "${cli}" new <out.sprite.json> <width> <height> [--frames N]
 \`\`\`
+Sprite sheets, video and AI generation (see the ai-sprite-sheet skill for the full list):
+\`\`\`sh
+node "${cli}" slice <sheet.png> <out.sprite.json> [--cols C --rows R]   # cut + clean an AI or found sheet
+node "${cli}" from-video <clip.mp4> <out.sprite.json> [--frames 12]
+node "${cli}" frames <file> order|move|reverse|delete|duplicate|flip|fps …
+node "${cli}" align <file> · remove-bg <file>
+node "${cli}" providers                                                 # image/video models with keys
+node "${cli}" gen sheet|turnaround|animate|image|edit-frame …           # costs the user money: one try per ask
+\`\`\`
 A good loop for drawing: write pixels (JSON directly, or draw a PNG with Python/PIL and convert with
 \`from-png\`), then \`render ... --scale 8\` and look at the PNG to check your work before finishing.
 Render previews to \`.studio/tmp/\` so they don't clutter the user's asset browser.

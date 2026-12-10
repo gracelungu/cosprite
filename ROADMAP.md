@@ -75,6 +75,8 @@ Tick a box when it ships. Pull requests welcome; see [CONTRIBUTING.md](CONTRIBUT
 
 ## Done recently
 
+- [x] AI generation ported from Sprite Studio: sprite sheets, video animation (Pro mode), turnarounds, per-frame AI edits, sheet and video import with background and grid-line removal, auto-align, pixel scaling and palette reduction; pluggable providers (fal, OpenAI, Gemini, Replicate); frame drag-reorder, reverse, flip, FPS; all of it in the agent CLI and an `ai-sprite-sheet` skill.
+
 - [x] Projects with game-engine folder layouts (Godot, Unity, Unreal, GameMaker, Phaser, none).
 - [x] Agent chat with image attachments, asset references, skills, connectors (MCP) and history.
 - [x] Live model list and thinking effort from the Claude Code CLI.

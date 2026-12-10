@@ -138,6 +138,90 @@ ${fmt}
 ${loop}
 `,
     },
+    'ai-sprite-sheet': {
+      description: 'Use when the user wants a sprite, sprite sheet, animation or character generated with an AI image or video model (fal, OpenAI, Gemini, Replicate), or wants generated frames sliced, cleaned, reordered, flipped, retimed or edited.',
+      body: `# AI sprite sheets (image and video generation)
+
+cosprite can call image and video models and turn what they make into clean pixel sprites. You run
+it through the CLI from the project folder. Every command writes files the user sees live.
+
+${fmt}
+
+## 0. Check the providers
+\`node "${cli}" providers\` lists fal, OpenAI, Gemini, Codex and Replicate, which are ready, and the
+default models. **Codex** needs no key: it draws with OpenAI's image model through the user's Codex
+CLI and ChatGPT sign-in (\`--provider codex\`). If nothing is ready, stop and tell the user to add a
+key in cosprite (**Sprite settings** under the chat box, then **Providers**), install Codex, or to set FAL_KEY / OPENAI_API_KEY / GEMINI_API_KEY / REPLICATE_API_TOKEN.
+Never ask the user to paste a key into the chat. Generations cost the user money: make one
+generation per request, never loop retries, and say which provider and model you used.
+
+**If you are Codex** (running in its sandbox), \`gen\` cannot start a second Codex or reach the
+network. Draw the sheet with your built-in \`image_gen\` tool, copy it into \`generated/\`, then run
+\`node "${cli}" slice <sheet.png> <out.sprite.json> --frame-size 64 --colors 32\`.
+
+**Transparent backgrounds, strictly.** Every sprite, sheet, turnaround and frame edit must come out
+with a fully transparent background: say so in any prompt you write, never pass \`--keep-bg\`, and
+if a result still has a coloured background run \`node "${cli}" remove-bg <sprite>\`.
+
+**Full-size animations from a picture.** The editor's **Image** tab plays a sheet as an animation
+without pixelating it. Its frames live next to the picture in \`<name>.anim.json\`:
+\`{"format":"cosprite/image-anim@1","image":"generated/x.png","fps":8,"loop":true,"anchor":"bottom",
+"frames":[{"x":0,"y":0,"w":256,"h":256}, …]}\` (rectangles on the picture in play order, optional
+\`"ms"\` per frame). Write or edit that file when the user wants the sheet itself animated, reordered
+or retimed; make a \`.sprite.json\` only when they want pixel art.
+
+**Generations are slow.** A sheet takes 20–90 s, Codex up to a few minutes, a video 2–6 minutes. Run
+\`gen\` commands with a long command timeout (10 minutes; in Claude Code pass \`timeout: 600000\` to
+Bash) and never start a second copy while one is running.
+
+## 1. Generate
+The user asks for sprites in the chat. When their message starts with a \`[Sprite settings: …]\` line,
+use the generation type and flags it gives (they picked them in the app); otherwise pick sensible ones.
+- **Sprite sheet** (prompt, plus references to stay on-model):
+  \`node "${cli}" gen sheet "a knight walking, side view" characters/knight-walk.sprite.json --frames 8 --ref characters/knight.sprite.json\`
+- **Character turnaround** (one frame and tag per view):
+  \`node "${cli}" gen turnaround "a fox ranger" characters/fox.sprite.json --views front,side,back\`
+- **Animate with video** (Sprite Studio's Pro mode: start frame → video → frames). Best for smooth
+  motion; slower and pricier:
+  \`node "${cli}" gen animate "swings the sword overhead" characters/knight-attack.sprite.json --ref characters/knight.sprite.json --frames 12 --seconds 4\`
+- **Edit one frame** with the image model ("close the eyes", "make the blade glow"):
+  \`node "${cli}" gen edit-frame characters/knight-walk.sprite.json 3 "raise the shield higher"\`
+- **Plain image** (concept, reference, base frame): \`node "${cli}" gen image "…" [out.png]\`
+Options that matter: \`--frame-size 64\` (longest side in pixels, the pixel-art scale), \`--colors 32\`
+(palette limit), \`--fps 8\`, \`--style "…"\`, \`--provider fal --model <id>\` to pick a model.
+Backgrounds are always removed. Raw generations are kept in \`generated/\`.
+If the user has an image or video MCP connector instead, generate with it, save the file into the
+project, then import it with \`slice\` or \`from-video\` below.
+
+## 2. Import sheets and clips that already exist
+- \`node "${cli}" slice generated/sheet.png characters/x.sprite.json\` finds every sprite (auto);
+  add \`--cols 4 --rows 2\` for an exact grid.
+- \`node "${cli}" from-video clip.mp4 characters/x.sprite.json --frames 12 --start 0.5 --end 2.5\`
+
+## 3. Fix the frames (you have full control)
+\`\`\`sh
+node "${cli}" frames <file> order 0,2,1,3       # reorder; leave out to drop, repeat to hold
+node "${cli}" frames <file> move 5 0
+node "${cli}" frames <file> reverse 2-5
+node "${cli}" frames <file> delete 6,7
+node "${cli}" frames <file> duplicate 3 --times 2
+node "${cli}" frames <file> flip all --axis h     # face the other way
+node "${cli}" frames <file> fps 10
+node "${cli}" align <file>                        # same baseline: no jitter
+node "${cli}" remove-bg <file> --tolerance 30
+\`\`\`
+Frames are numbered from 0. Edit the JSON directly for pixel fixes, tags and pivot.
+
+## 4. Check before you finish
+Render the strip and look at it: \`node "${cli}" render <file> .studio/tmp/check.png --sheet --scale 4\`.
+Look for: frames out of order, a frame that is a different character, cut-off limbs, leftover
+background specks, jitter. Fix with the commands above, or edit-frame one bad frame rather than
+regenerating the whole sheet. Then tell the user what you made, how many frames, and the cost
+drivers you used (provider, model, video or not).
+
+${loop}
+`,
+    },
     'sprite-from-reference': {
       description: 'Use when the user attaches an image or photo and wants it turned into a pixel sprite: reduce to a small size and palette, clean up by hand, write a cosprite .sprite.json.',
       body: `# Sprite from a reference image
@@ -184,10 +268,20 @@ export async function seedSkills(root, appDir) {
   const cli = path.join(appDir, 'bin', 'sprite.mjs');
   const dir = path.join(root, '.claude', 'skills');
   for (const [name, s] of Object.entries(builtins(cli))) {
-    const file = path.join(dir, name, 'SKILL.md');
-    if (fs.existsSync(file)) { await refreshSkill(file, cli); continue; }
-    await fsp.mkdir(path.dirname(file), { recursive: true });
-    await fsp.writeFile(file, `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`);
+    const file = path.join(dir, name, 'SKILL.md'), mfile = path.join(dir, name, MANIFEST);
+    const text = `---\nname: ${name}\ndescription: ${JSON.stringify(s.description)}\n---\n\n${s.body}`;
+    let cur = null, shipped = null;
+    try { cur = await fsp.readFile(file, 'utf8'); } catch {}
+    try { shipped = JSON.parse(await fsp.readFile(mfile, 'utf8')).files?.['SKILL.md'] || null; } catch {}
+    // Update the copy when it is missing or still exactly as shipped (the manifest's hash), or for
+    // ai-sprite-sheet copies from before the manifest (that skill never shipped in a release).
+    // A user's own edits are kept; only CLI paths in them are refreshed.
+    const preManifest = !shipped && cur != null && name === 'ai-sprite-sheet' && cur.includes('# AI sprite sheets (image and video generation)');
+    if (cur == null || cur === text || preManifest || (shipped && sha(cur) === shipped)) {
+      await fsp.mkdir(path.dirname(file), { recursive: true });
+      if (cur !== text) await fsp.writeFile(file, text);
+      await fsp.writeFile(mfile, JSON.stringify({ files: { 'SKILL.md': sha(text) } }, null, 2) + '\n');
+    } else await refreshSkill(file, cli);
   }
   await seedBundledSkills(dir, appDir);
   // Codex-only skills go where Codex finds project skills natively (<project>/.agents/skills).

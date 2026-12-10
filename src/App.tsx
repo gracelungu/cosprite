@@ -7,6 +7,7 @@ import { TopBar, ToolRail } from './components/Chrome';
 import BottomPanel from './components/BottomPanel';
 import ZoomControl from './components/ZoomControl';
 import Tour from './components/Tour';
+import { GenJobs, generateInChat } from './components/Generate';
 import FilmCard from './components/FilmCard';
 import { FILM_DISMISSED_KEY } from './lib/firstOpen';
 import Inspector from './components/Inspector';
@@ -17,6 +18,7 @@ import { I } from './components/Icons';
 import * as A from './actions';
 import type { Tool } from './store';
 import VectorCanvas from './vector/VectorCanvas';
+import { ImageView } from './components/ImageView';
 import { VectorToolbar, VectorInspector, RigBar, exportVectorDialog } from './vector/VectorPanels';
 import { useV, saveVector } from './vector/vstore';
 
@@ -66,6 +68,7 @@ export default function App() {
       if (mod && e.key.toLowerCase() === 'j') { e.preventDefault(); set({ agentOpen: !s.agentOpen }); return; }
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 50); return; }
       // panel shortcuts work everywhere, even while typing in the chat
+      if (mod && e.key.toLowerCase() === 'g' && !e.shiftKey) { e.preventDefault(); generateInChat(); return; }
       if (mod && e.key === '1') { e.preventDefault(); toggleBottom('assets'); return; }
       if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleBottom(s.view === 'sprite' && s.doc ? 'timeline' : 'assets'); return; }
       if (mod && e.key === '2') { e.preventDefault(); set({ rightOpen: !s.rightOpen }); return; }
@@ -124,7 +127,7 @@ export default function App() {
   }, []);
 
   const showRight = rightOpen && !hidden && stageW >= 420;
-  const hasDoc = (view === 'sprite' && !!doc) || (view === 'scene' && !!scene) || (view === 'vector' && !!vdoc);
+  const hasDoc = view === 'image' || (view === 'sprite' && !!doc) || (view === 'scene' && !!scene) || (view === 'vector' && !!vdoc);
 
   return (
     <div className="app">
@@ -137,6 +140,7 @@ export default function App() {
             {view === 'sprite' && doc && <SpriteCanvas />}
             {view === 'scene' && scene && <SceneComposer />}
             {view === 'vector' && vdoc && <VectorCanvas />}
+            {view === 'image' && <ImageView />}
             {!hasDoc && (
               <div className="empty">
                 <div>
@@ -156,8 +160,10 @@ export default function App() {
             {!hidden && view === 'vector' && vdoc && <VectorToolbar />}
             {!hidden && view === 'vector' && vdoc && vdoc.rig && <RigBar />}
             {!hidden && view === 'scene' && scene && <SceneBottomBar />}
-            {!hidden && hasDoc && view !== 'vector' && <ZoomControl />}
+            {!hidden && hasDoc && view !== 'vector' && view !== 'image' && <ZoomControl />}
             {!hidden && film && <FilmCard path={film} onClose={dismissFilm} />}
+            {!hidden && !agentOpen && <button className="float-toggle left" onClick={() => { set({ agentOpen: true }); setTimeout(() => window.dispatchEvent(new Event('agent:focus')), 60); }} title="Show the chat (⌘J)" aria-label="Show the chat"><I.sidebarLeft size={16} /></button>}
+            {!hidden && !rightOpen && view !== 'image' && hasDoc && <button className="float-toggle right" onClick={() => set({ rightOpen: true })} title="Show layers & properties (⌘2)" aria-label="Show layers and properties"><I.sidebarRight size={16} /></button>}
             <StageDrop />
           </div>
           {!hidden && <BottomPanel />}
@@ -167,6 +173,7 @@ export default function App() {
         {showRight && view === 'vector' && vdoc && <VectorInspector />}
       </div>
       {toast && <div className="toast" key={toast.id}><I.checkCircle size={16} style={{ color: 'var(--green)' }} />{toast.text}</div>}
+      <GenJobs />
       <Tour />
       <MenuHost />
       <DialogHost />

@@ -21,6 +21,9 @@ import { listSkills, seedSkills } from './skills.mjs';
 import { listSessions, loadSession } from './history.mjs';
 import { listConnectors, addConnector, removeConnector } from './connectors.mjs';
 import { makeGuards, httpGuard, upgradeAllowed, FILE_HEADERS } from './security.mjs';
+import { listProviders, saveProvider } from './gen/providers.mjs';
+import * as gen from './gen/pipeline.mjs';
+import { hasFfmpeg } from './gen/media.mjs';
 import { ENGINES, DEFAULT_PARENT, readRegistry, projectMeta, writeMeta, scaffold, remember, knownProjects, safeName } from './projects.mjs';
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -238,6 +241,32 @@ app.post('/api/import-png', wrap(async (req, res) => {
   await fsp.mkdir(path.dirname(resolveIn(ROOT, rel)), { recursive: true });
   await fsp.writeFile(resolveIn(ROOT, rel), stringifySprite(doc));
   res.json({ ok: true, path: rel });
+}));
+
+// ---------------------------------------------------------------------------------------
+// AI generation (Sprite Studio flows): image/video providers, sheets, animation, frame edits.
+// Each call can take minutes; progress goes out on the event socket as { type: 'gen', id, text }.
+
+app.get('/api/gen/providers', wrap(async (_req, res) => res.json({ ...listProviders(), ffmpeg: await hasFfmpeg() })));
+app.post('/api/gen/providers', wrap(async (req, res) => {
+  const { id, key, image, edit, video, defaultFor } = req.body || {};
+  res.json(await saveProvider(String(id || ''), { key, image, edit, video, defaultFor }));
+}));
+
+const GEN = { image: gen.genImage, sheet: gen.genSheet, turnaround: gen.genTurnaround, animate: gen.genAnimation, 'from-image': gen.fromImage, 'from-video': gen.fromVideo, 'edit-frame': gen.editFrame };
+app.post('/api/gen/:op', wrap(async (req, res) => {
+  const fn = GEN[req.params.op];
+  if (!fn) return res.status(404).json({ error: 'unknown generation ' + req.params.op });
+  const id = String(req.body.jobId || Date.now());
+  const ctx = { root: ROOT, folders: ENGINES[PROJECT?.engine || 'none']?.folders, onStatus: (text) => broadcast({ type: 'gen', id, text }) };
+  try {
+    const out = await fn(ctx, req.body || {});
+    broadcast({ type: 'gen', id, done: true, result: out });
+    res.json({ ok: true, ...out });
+  } catch (e) {
+    broadcast({ type: 'gen', id, done: true, error: String(e.message || e) });
+    throw e;
+  }
 }));
 
 // ---------------------------------------------------------------------------------------

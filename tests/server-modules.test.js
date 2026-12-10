@@ -17,7 +17,7 @@ describe('skills', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-skills-'));
     await seedSkills(root, '/app');
     const names = (await listSkills(root)).map((s) => s.name);
-    expect(names).toEqual(['animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
+    expect(names).toEqual(['ai-sprite-sheet', 'animation-cycle', 'pixel-sprite', 'rig-animate', 'rig-build', 'sprite-from-reference', 'tileset', 'vector-art', 'vector-edit', 'vector-handbook', 'vector-trace']);
     // bundled folders come with their references, CLI paths filled in
     const ops = fs.readFileSync(path.join(root, '.claude/skills/vector-handbook/references/rig-ops.md'), 'utf8');
     expect(ops).toContain('node "/app/bin/rig.mjs" apply');
@@ -96,5 +96,20 @@ describe('security guards', () => {
     expect(g.originOk('https://evil.example')).toBe(false);
     expect(g.originOk('http://localhost:5173')).toBe(false);
     expect(makeGuards({ host: '127.0.0.1', port: 4787, dev: true }).originOk('http://localhost:5173')).toBe(true);
+  });
+});
+
+describe('built-in skill updates', () => {
+  it('updates an unedited built-in skill and keeps one the user edited', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-skillup-'));
+    const file = (n) => path.join(root, '.claude/skills', n, 'SKILL.md');
+    await seedSkills(root, '/app');
+    // an old copy of ai-sprite-sheet from before the manifest, and a user-edited pixel-sprite
+    fs.writeFileSync(file('ai-sprite-sheet'), '# AI sprite sheets (image and video generation)\nold text');
+    fs.rmSync(path.join(root, '.claude/skills/ai-sprite-sheet/.cosprite-skill.json'));
+    fs.appendFileSync(file('pixel-sprite'), '\nmy own note');
+    await seedSkills(root, '/app');
+    expect(fs.readFileSync(file('ai-sprite-sheet'), 'utf8')).toContain('Transparent backgrounds, strictly');
+    expect(fs.readFileSync(file('pixel-sprite'), 'utf8')).toContain('my own note');
   });
 });
